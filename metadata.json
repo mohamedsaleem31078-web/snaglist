@@ -1,0 +1,6 @@
+{
+  "name": "نظام متابعة ملاحظات ومخططات المتحف المصري الكبير | GEM Site Snagging & Inspection System",
+  "description": "منظومة هندسية احترافية لإدارة ملاحظات الموقع، المخطط التفاعلي، الدبابيس المتخصصة لكل بند، محرر تحديد الصور الهندسية والطباعة والتصدير",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

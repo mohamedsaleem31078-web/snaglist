@@ -1,0 +1,95 @@
+@import "tailwindcss";
+
+@layer base {
+  body {
+    font-family: 'Cairo', 'IBM Plex Sans Arabic', system-ui, -apple-system, sans-serif;
+    color: #0f172a;
+    background-color: #f8fafc;
+  }
+}
+
+/* Custom scrollbars for blueprints and engineering tables */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #f1f5f9;
+}
+::-webkit-scrollbar-thumb {
+  background: #94a3b8;
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #64748b;
+}
+
+/* Print Specific Rules for Engineering Reports */
+@media print {
+  @page {
+    margin: 10mm 8mm 14mm 8mm;
+    size: A4 portrait;
+    @bottom-center {
+      content: counter(page) " / " counter(pages);
+      font-family: 'Cairo', Arial, sans-serif;
+      font-size: 9pt;
+      font-weight: 700;
+      color: #475569;
+    }
+  }
+
+  @page landscape-page {
+    size: A4 landscape;
+    margin: 10mm 8mm 14mm 8mm;
+    @bottom-center {
+      content: counter(page) " / " counter(pages);
+      font-family: 'Cairo', Arial, sans-serif;
+      font-size: 9pt;
+      font-weight: 700;
+      color: #475569;
+    }
+  }
+  
+  body {
+    background: white !important;
+    color: black !important;
+    font-size: 10pt;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  header, nav, .no-print, button:not(.print-keep), select:not(.print-keep), input[type="file"] {
+    display: none !important;
+  }
+  
+  .print-only {
+    display: block !important;
+  }
+
+  .print-avoid-break {
+    page-break-inside: avoid;
+    break-inside: avoid;
+  }
+  
+  .page-break-after {
+    page-break-after: always;
+    break-after: page;
+  }
+  
+  .page-break-inside-avoid {
+    page-break-inside: avoid;
+    break-inside: avoid;
+  }
+
+  /* Force print background colors and crisp borders */
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+  }
+}
+
+.print-only {
+  display: none;
+}

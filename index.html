@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>نظام متابعة ملاحظات ومخططات المتحف المصري الكبير | GEM Site Snagging & Inspection System</title>
+    <meta name="description" content="منظومة هندسية احترافية لإدارة ملاحظات الموقع، المخطط التفاعلي، الدبابيس المتخصصة لكل بند، محرر تحديد الصور الهندسية والطباعة والتصدير" />
+    <meta property="og:title" content="نظام متابعة ملاحظات ومخططات المتحف المصري الكبير | GEM Site Snagging & Inspection System" />
+    <meta property="og:description" content="منظومة هندسية احترافية لإدارة ملاحظات الموقع، المخطط التفاعلي، الدبابيس المتخصصة لكل بند، محرر تحديد الصور الهندسية والطباعة والتصدير" />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="theme-color" content="#0f2237" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="GEM-Snags" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+    <script>
+      // Gracefully neutralize Vite HMR WebSocket in cloud preview iframe where HMR is disabled
+      (function() {
+        // Purge any previously registered service worker on dev/local desktop ports that might serve stale cached assets
+        if (
+          'serviceWorker' in navigator &&
+          (window.location.hostname.indexOf('ais-dev') !== -1 ||
+            window.location.hostname === '127.0.0.1' ||
+            window.location.hostname === 'localhost')
+        ) {
+          navigator.serviceWorker.getRegistrations().then(function(regs) {
+            regs.forEach(function(reg) { reg.unregister(); });
+          }).catch(function() {});
+          if (window.caches && caches.keys) {
+            caches.keys().then(function(keys) {
+              keys.forEach(function(k) {
+                if (k.indexOf('workbox') !== -1 || k.indexOf('precache') !== -1) {
+                  caches.delete(k);
+                }
+              });
+            }).catch(function() {});
+          }
+        }
+
+        const _origConsoleError = console.error;
+        console.error = function(...args) {
+          const msg = args.map(a => (a && (a.message || a.stack || a)) || '').join(' ');
+          if (msg.includes('WebSocket closed without opened') || msg.includes('failed to connect to websocket') || msg.includes('vite-hmr')) {
+            return;
+          }
+          return _origConsoleError.apply(console, args);
+        };
+
+        if (typeof window !== 'undefined' && window.WebSocket) {
+          const NativeWebSocket = window.WebSocket;
+          function ViteSafeWebSocket(url, protocols) {
+            const isVite = (protocols === 'vite-hmr' || protocols === 'vite-ping') ||
+              (Array.isArray(protocols) && (protocols.includes('vite-hmr') || protocols.includes('vite-ping'))) ||
+              (typeof url === 'string' && (url.includes('vite-hmr') || url.includes('/@vite/') || url.includes('token=')));
+            if (isVite) {
+              const target = new EventTarget();
+              target.CONNECTING = 0;
+              target.OPEN = 1;
+              target.CLOSING = 2;
+              target.CLOSED = 3;
+              target.readyState = 1; // Already WebSocket.OPEN so @vite/client never waits or rejects
+              target.url = typeof url === 'string' ? url : String(url || '');
+              target.protocol = Array.isArray(protocols) ? (protocols[0] || '') : (protocols || '');
+              target.extensions = '';
+              target.bufferedAmount = 0;
+              target.binaryType = 'blob';
+              target.onopen = null;
+              target.onclose = null;
+              target.onerror = null;
+              target.onmessage = null;
+              target.send = function() {};
+              target.close = function() {
+                target.readyState = 3;
+              };
+              setTimeout(function() {
+                const openEvt = new Event('open');
+                target.dispatchEvent(openEvt);
+                if (typeof target.onopen === 'function') target.onopen(openEvt);
+                const msgEvt = new MessageEvent('message', { data: JSON.stringify({ type: 'connected' }) });
+                target.dispatchEvent(msgEvt);
+                if (typeof target.onmessage === 'function') target.onmessage(msgEvt);
+              }, 0);
+              return target;
+            }
+            return new NativeWebSocket(url, protocols);
+          }
+          ViteSafeWebSocket.CONNECTING = NativeWebSocket.CONNECTING;
+          ViteSafeWebSocket.OPEN = NativeWebSocket.OPEN;
+          ViteSafeWebSocket.CLOSING = NativeWebSocket.CLOSING;
+          ViteSafeWebSocket.CLOSED = NativeWebSocket.CLOSED;
+          ViteSafeWebSocket.prototype = NativeWebSocket.prototype;
+          window.WebSocket = ViteSafeWebSocket;
+        }
+
+        window.addEventListener('error', function(e) {
+          if (e.message && (e.message.includes('WebSocket') || e.message.includes('vite-hmr'))) {
+            e.stopImmediatePropagation();
+            e.preventDefault();
+          }
+        }, true);
+        window.addEventListener('unhandledrejection', function(e) {
+          if (e.reason && (String(e.reason).includes('WebSocket') || (e.reason.message && e.reason.message.includes('WebSocket')))) {
+            e.preventDefault();
+          }
+        });
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
+

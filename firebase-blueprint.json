@@ -1,0 +1,315 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Root ownership anchor document for an authenticated project engineer account (no PII stored here).",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the account owner",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Engineer display name",
+          "maxLength": 120
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active"],
+          "description": "Account state"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp"
+        }
+      },
+      "required": ["ownerId", "displayName", "status", "createdAt", "updatedAt"]
+    },
+    "UserPrivateInfo": {
+      "title": "UserPrivateInfo",
+      "description": "Owner-isolated PII document storing user email and device metadata.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 256
+        },
+        "lastDevice": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "email", "createdAt", "updatedAt"]
+    },
+    "CloudObservation": {
+      "title": "CloudObservation",
+      "description": "Field snag / engineering observation synced between Mobile Field Mode and Desktop PC App.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "serialNumber": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "disciplineId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "locationZone": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "drawingReference": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "pinX": {
+          "type": "number",
+          "description": "X coordinate percentage on blueprint (0-100)"
+        },
+        "pinY": {
+          "type": "number",
+          "description": "Y coordinate percentage on blueprint (0-100)"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["open", "in_progress", "verified", "reopened", "closed", "disputed", "distributed"]
+        },
+        "priority": {
+          "type": "string",
+          "enum": ["critical", "high", "medium", "low"]
+        },
+        "contractor": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "inspectorName": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "sourceDevice": {
+          "type": "string",
+          "enum": ["mobile_field", "desktop_pc", "web"]
+        },
+        "photoMediaIds": {
+          "type": "array",
+          "description": "Bounded list (max 8) of CloudMediaChunk IDs attached to this observation"
+        },
+        "clientCreatedAt": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "clientUpdatedAt": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "serialNumber",
+        "disciplineId",
+        "title",
+        "description",
+        "locationZone",
+        "pinX",
+        "pinY",
+        "status",
+        "priority",
+        "sourceDevice",
+        "photoMediaIds",
+        "clientCreatedAt",
+        "clientUpdatedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CloudDailyPhoto": {
+      "title": "CloudDailyPhoto",
+      "description": "Daily field gallery photo record synced from mobile camera or desktop.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "date": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "time": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "zone": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "disciplineId": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "caption": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "source": {
+          "type": "string",
+          "enum": ["site_camera", "whatsapp", "consultant", "contractor", "archive"]
+        },
+        "mediaChunkId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "linkedObservationId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "date",
+        "time",
+        "zone",
+        "caption",
+        "source",
+        "mediaChunkId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CloudMediaChunk": {
+      "title": "CloudMediaChunk",
+      "description": "Compressed JPEG image data URL (< 650 KB) referenced by synced observations and daily gallery photos.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "mimeType": {
+          "type": "string",
+          "enum": ["image/jpeg", "image/png", "image/webp"]
+        },
+        "caption": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "dataUrl": {
+          "type": "string",
+          "maxLength": 650000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "ownerId", "mimeType", "dataUrl", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "Owner root document guarding all user-scoped synced subcollections."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivateInfo" },
+      "description": "Isolated private PII metadata for the authenticated account owner."
+    },
+    "/users/{userId}/observations/{obsId}": {
+      "schema": { "$ref": "#/entities/CloudObservation" },
+      "description": "Cloud-synced site observations and blueprint pins."
+    },
+    "/users/{userId}/dailyPhotos/{photoId}": {
+      "schema": { "$ref": "#/entities/CloudDailyPhoto" },
+      "description": "Cloud-synced daily site photos linked to compressed media chunks."
+    },
+    "/users/{userId}/mediaChunks/{chunkId}": {
+      "schema": { "$ref": "#/entities/CloudMediaChunk" },
+      "description": "Size-bounded compressed JPEG image payloads referenced by observations and gallery photos."
+    }
+  }
+}

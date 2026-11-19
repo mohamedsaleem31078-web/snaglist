@@ -1,0 +1,262 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Default Deny Catch-All Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Global Primitives
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function hasValidParentUser(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId))
+        && get(/databases/$(database)/documents/users/$(userId)).data.ownerId == request.auth.uid;
+    }
+
+    // Validation Blueprint: UserAccount
+    function isValidUserAccount(data, userId) {
+      return data.keys().hasAll(['ownerId', 'displayName', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'displayName', 'status', 'createdAt', 'updatedAt'])
+        && data.ownerId is string
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && data.displayName is string
+        && data.displayName.size() <= 120
+        && data.status is string
+        && data.status == 'active'
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: UserPrivateInfo (PII Isolated)
+    function isValidUserPrivateInfo(data, userId) {
+      return data.keys().hasAll(['ownerId', 'email', 'lastDevice', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'email', 'lastDevice', 'createdAt', 'updatedAt'])
+        && data.ownerId is string
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && data.email is string
+        && data.email.size() <= 256
+        && data.lastDevice is string
+        && data.lastDevice.size() <= 120
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: CloudObservation
+    function isValidCloudObservation(data, obsId, userId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'serialNumber', 'disciplineId', 'title',
+          'description', 'locationZone', 'drawingReference', 'pinX', 'pinY',
+          'status', 'priority', 'contractor', 'inspectorName', 'sourceDevice',
+          'photoMediaIds', 'clientCreatedAt', 'clientUpdatedAt', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'serialNumber', 'disciplineId', 'title',
+          'description', 'locationZone', 'drawingReference', 'pinX', 'pinY',
+          'status', 'priority', 'contractor', 'inspectorName', 'sourceDevice',
+          'photoMediaIds', 'clientCreatedAt', 'clientUpdatedAt', 'createdAt', 'updatedAt'
+        ])
+        && data.id is string && isValidId(data.id) && data.id == obsId
+        && data.ownerId is string && isValidId(data.ownerId) && data.ownerId == request.auth.uid && data.ownerId == userId
+        && data.serialNumber is string && data.serialNumber.size() >= 1 && data.serialNumber.size() <= 40
+        && data.disciplineId is string && data.disciplineId.size() >= 1 && data.disciplineId.size() <= 64
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 300
+        && data.description is string && data.description.size() <= 4000
+        && data.locationZone is string && data.locationZone.size() >= 1 && data.locationZone.size() <= 200
+        && data.drawingReference is string && data.drawingReference.size() <= 200
+        && (data.pinX is float || data.pinX is int) && data.pinX >= 0 && data.pinX <= 100
+        && (data.pinY is float || data.pinY is int) && data.pinY >= 0 && data.pinY <= 100
+        && data.status is string && data.status in ['open', 'in_progress', 'verified', 'reopened', 'closed', 'disputed', 'distributed']
+        && data.priority is string && data.priority in ['critical', 'high', 'medium', 'low']
+        && data.contractor is string && data.contractor.size() <= 200
+        && data.inspectorName is string && data.inspectorName.size() <= 200
+        && data.sourceDevice is string && data.sourceDevice in ['mobile_field', 'desktop_pc', 'web']
+        && data.photoMediaIds is list && data.photoMediaIds.size() <= 8
+        && (data.photoMediaIds.size() == 0 || (data.photoMediaIds[0] is string && isValidId(data.photoMediaIds[0])))
+        && data.clientCreatedAt is string && data.clientCreatedAt.size() <= 40
+        && data.clientUpdatedAt is string && data.clientUpdatedAt.size() <= 40
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: CloudDailyPhoto
+    function isValidCloudDailyPhoto(data, photoId, userId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'date', 'time', 'zone', 'disciplineId',
+          'caption', 'source', 'mediaChunkId', 'linkedObservationId',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'date', 'time', 'zone', 'disciplineId',
+          'caption', 'source', 'mediaChunkId', 'linkedObservationId',
+          'createdAt', 'updatedAt'
+        ])
+        && data.id is string && isValidId(data.id) && data.id == photoId
+        && data.ownerId is string && isValidId(data.ownerId) && data.ownerId == request.auth.uid && data.ownerId == userId
+        && data.date is string && data.date.size() <= 20
+        && data.time is string && data.time.size() <= 20
+        && data.zone is string && data.zone.size() <= 200
+        && data.disciplineId is string && data.disciplineId.size() <= 64
+        && data.caption is string && data.caption.size() <= 500
+        && data.source is string && data.source in ['site_camera', 'whatsapp', 'consultant', 'contractor', 'archive']
+        && data.mediaChunkId is string && isValidId(data.mediaChunkId)
+        && data.linkedObservationId is string && data.linkedObservationId.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: CloudMediaChunk
+    function isValidCloudMediaChunk(data, chunkId, userId) {
+      return data.keys().hasAll(['id', 'ownerId', 'mimeType', 'caption', 'dataUrl', 'createdAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'mimeType', 'caption', 'dataUrl', 'createdAt'])
+        && data.id is string && isValidId(data.id) && data.id == chunkId
+        && data.ownerId is string && isValidId(data.ownerId) && data.ownerId == request.auth.uid && data.ownerId == userId
+        && data.mimeType is string && data.mimeType in ['image/jpeg', 'image/png', 'image/webp']
+        && data.caption is string && data.caption.size() <= 500
+        && data.dataUrl is string && data.dataUrl.size() >= 10 && data.dataUrl.size() <= 650000
+        && data.createdAt is timestamp;
+    }
+
+    // User Root Anchor Document (no blanket list)
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId) && (resource == null || existing().ownerId == request.auth.uid);
+      allow list: if false;
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserAccount(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserAccount(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt']);
+      allow delete: if false;
+
+      // Private PII Subcollection
+      match /private/{docId} {
+        allow get: if isOwner(userId) && isValidId(docId) && (resource == null || existing().ownerId == request.auth.uid);
+        allow list: if false;
+        allow create: if isOwner(userId)
+          && isValidId(docId)
+          && docId == 'info'
+          && isValidUserPrivateInfo(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && hasValidParentUser(userId);
+        allow update: if isOwner(userId)
+          && isValidId(docId)
+          && docId == 'info'
+          && isValidUserPrivateInfo(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'lastDevice', 'updatedAt'])
+          && hasValidParentUser(userId);
+        allow delete: if false;
+      }
+
+      // Synced Observations Subcollection
+      match /observations/{obsId} {
+        allow get: if isOwner(userId) && isValidId(obsId) && (resource == null || existing().ownerId == request.auth.uid);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(obsId)
+          && isValidCloudObservation(incoming(), obsId, userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && hasValidParentUser(userId);
+        allow update: if isOwner(userId)
+          && isValidId(obsId)
+          && isValidCloudObservation(incoming(), obsId, userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().id == existing().id
+          && incoming().createdAt == existing().createdAt
+          && incoming().clientCreatedAt == existing().clientCreatedAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'clientUpdatedAt', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'serialNumber', 'disciplineId', 'title', 'description',
+              'locationZone', 'drawingReference', 'pinX', 'pinY',
+              'status', 'priority', 'contractor', 'inspectorName',
+              'sourceDevice', 'photoMediaIds', 'clientUpdatedAt', 'updatedAt'
+            ])
+          )
+          && hasValidParentUser(userId);
+        allow delete: if isOwner(userId)
+          && isValidId(obsId)
+          && existing().ownerId == request.auth.uid
+          && hasValidParentUser(userId);
+      }
+
+      // Synced Daily Field Photos Subcollection
+      match /dailyPhotos/{photoId} {
+        allow get: if isOwner(userId) && isValidId(photoId) && (resource == null || existing().ownerId == request.auth.uid);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(photoId)
+          && isValidCloudDailyPhoto(incoming(), photoId, userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && hasValidParentUser(userId);
+        allow update: if isOwner(userId)
+          && isValidId(photoId)
+          && isValidCloudDailyPhoto(incoming(), photoId, userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().id == existing().id
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'zone', 'disciplineId', 'caption', 'linkedObservationId', 'updatedAt'
+          ])
+          && hasValidParentUser(userId);
+        allow delete: if isOwner(userId)
+          && isValidId(photoId)
+          && existing().ownerId == request.auth.uid
+          && hasValidParentUser(userId);
+      }
+
+      // Synced Media Chunks Subcollection (< 650 KB compressed JPEG payloads)
+      match /mediaChunks/{chunkId} {
+        allow get: if isOwner(userId) && isValidId(chunkId) && (resource == null || existing().ownerId == request.auth.uid);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(chunkId)
+          && isValidCloudMediaChunk(incoming(), chunkId, userId)
+          && incoming().createdAt == request.time
+          && hasValidParentUser(userId);
+        allow update: if false;
+        allow delete: if isOwner(userId)
+          && isValidId(chunkId)
+          && existing().ownerId == request.auth.uid
+          && hasValidParentUser(userId);
+      }
+    }
+  }
+}

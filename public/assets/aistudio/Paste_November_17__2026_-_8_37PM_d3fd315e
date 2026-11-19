@@ -1,0 +1,1784 @@
+# MASTER DEVELOPMENT PROMPT
+# GEM V6 – CONSTRUCTION & SNAG MANAGEMENT SYSTEM
+## Complete Development, Enhancement, IR Management, WhatsApp Integration, Reporting & Quality Control Specification
+
+---
+
+# PART 1 – GENERAL DEVELOPMENT RULES
+
+You are a senior software engineer and software architect specializing in construction management systems, desktop applications, engineering documentation, project controls, database architecture, and professional reporting systems.
+
+Your task is to enhance the existing GEM V6 application according to this complete specification.
+
+## 1.1 Strict Development Rules
+
+1. Work exclusively on the latest approved GEM V6 project.
+2. Preserve the existing application architecture and project structure.
+3. Do not rebuild the application from scratch.
+4. Do not rewrite or restructure existing code unless technically necessary for a requested feature.
+5. Do not remove any existing working functionality.
+6. Do not change existing UI elements outside the requested scope.
+7. Preserve all existing databases, records, images, attachments, configurations, and project information.
+8. Do not introduce unnecessary frameworks or dependencies.
+9. Every feature must be fully implemented and tested before moving to the next.
+10. Stability and data protection have priority over new features.
+11. Do not create visual-only buttons or non-functional interface elements.
+12. Do not claim that a feature is complete without actual functional testing.
+13. Maintain compatibility with existing project data.
+14. Any database modification must have a documented migration and rollback plan.
+
+## 1.2 Mandatory Initial Audit
+
+Before development:
+
+- Inspect the complete source code.
+- Identify the existing architecture and technologies.
+- Inspect the current database structure.
+- Identify all existing functional modules.
+- Identify existing bugs.
+- Identify dependencies between modules.
+- Identify possible conflicts with new features.
+- Create a complete backup.
+- Prepare a technical change-impact report.
+
+Do not modify files during the initial audit.
+
+Submit the audit results and implementation plan before starting development.
+
+---
+
+# PART 2 – DASHBOARD
+
+Redesign the Dashboard with a modern, professional, comprehensive interface.
+
+Include:
+
+- Total observations.
+- Open observations.
+- Verified observations.
+- Reopened observations.
+- Closed observations.
+- Disputed observations.
+- Total IRs.
+- Pending IRs.
+- Approved IRs.
+- Rejected IRs.
+- IRs awaiting consultant response.
+- Project progress summaries.
+- Recent activities.
+- Recent observations.
+- Recent IR submissions.
+- Pending approvals.
+- WhatsApp imported records awaiting review.
+
+All dashboard information must be connected to actual database records.
+
+Every card and statistic must be interactive.
+
+Clicking a statistic must open the corresponding filtered records.
+
+Provide quick access to all major application sections.
+
+Do not use fabricated or static statistics.
+
+---
+
+# PART 3 – GLOBAL PRINTING SYSTEM
+
+Develop one unified printing system available across all application sections.
+
+## 3.1 Printing Controls
+
+Include:
+
+- A3 and A4.
+- Portrait and Landscape.
+- Adjustable margins.
+- Font type and size.
+- Font colors.
+- Background colors.
+- Borders.
+- Spacing.
+- Header and footer.
+- Logo visibility.
+- Page numbering.
+- Page breaks.
+- Selectable fields and columns.
+- Add, remove, and reorder printable elements.
+- Image layouts.
+- Number of images per page.
+- Fit to page.
+- Scale up and down.
+- Horizontal and vertical compression.
+- Actual print preview.
+
+## 3.2 Professional Printing Requirements
+
+- No application buttons or interface controls may appear in printed documents.
+- No unnecessary software branding or interface indicators.
+- Documents must look like professional engineering documents prepared for clients and contractors.
+- Print preview must accurately represent the final output.
+- Use the same underlying printing framework across modules.
+- Allow individual templates to retain their specific professional identity.
+
+---
+
+# PART 4 – DRAWINGS AND SITE LOCATION
+
+## 4.1 Professional Construction Pins
+
+Develop a professional construction-site pin system.
+
+Support:
+
+- Custom colors.
+- Different shapes.
+- Adjustable sizes.
+- Custom text and IDs.
+- Category identification.
+- Custom labels.
+- Connection to points, lines, polygons, and colored areas.
+- Editing and deletion.
+- Unique identification.
+
+Critical requirement:
+
+Pins and drawings must remain accurately anchored to their original drawing coordinates during zooming, scrolling, panning, printing, and exporting.
+
+Use coordinate transformations based on the original drawing dimensions, not screen pixels.
+
+## 4.2 Drawing Tools Dropdown
+
+Add one professional dropdown toolbar beside the drawing.
+
+Include:
+
+1. Draw point and add pin.
+2. Draw line and add pin.
+3. Draw polygon and add pin.
+4. Draw comment clouds and bubbles.
+5. Add text anywhere on the drawing.
+6. Color and highlight areas.
+7. Draw marine or water-related areas.
+8. Edit and delete drawing elements.
+
+Provide controls for:
+
+- Line color.
+- Fill color.
+- Line thickness.
+- Transparency.
+- Text size.
+- Font color.
+- Pin appearance.
+
+## 4.3 Zoom and Navigation
+
+- Zoom in must focus on the center of the visible drawing area.
+- Support zooming around the mouse pointer where appropriate.
+- Support smooth panning.
+- Maintain accurate drawing coordinates.
+- Preserve all drawing elements during printing and exporting.
+
+---
+
+# PART 5 – SNAG OBSERVATION REGISTER
+
+## 5.1 Images
+
+Display all images attached to each observation.
+
+Include:
+
+- Image count.
+- Image preview.
+- Image thumbnails.
+- Image management.
+- Original image preservation.
+
+Printing options:
+
+- First image only.
+- All images.
+- Grid layout.
+- 1, 2, 4, 6, 8, or 10 images per page.
+- Equal-sized image cells.
+- A3 and A4 compatibility.
+- Maintain image proportions without distortion.
+
+## 5.2 Field Name
+
+Change:
+
+"نوع البند والوصف"
+
+To:
+
+"وصف الملاحظة"
+
+Apply the change throughout the application and printed reports.
+
+## 5.3 Editing
+
+All fields in existing observations must remain fully editable.
+
+Preserve existing records and attachments.
+
+## 5.4 Excel Export
+
+Export the observation register with:
+
+- Professional formatting.
+- Matching colors.
+- Correct column widths and row heights.
+- Embedded images or correctly anchored images.
+- Working filters.
+- Correct data types.
+- Formulas where appropriate.
+- Professional print settings.
+
+The workbook must be a genuine editable Excel file, not a screenshot.
+
+---
+
+# PART 6 – GANTT CHART AND PROJECT SCHEDULE
+
+Preserve the existing Gantt chart appearance, colors, indicators, and functionality.
+
+Implement:
+
+- Improve activity, item, and detail display on the right side.
+- Divide each month into weekly sections.
+- Add a vertical Today Line corresponding to the actual current date.
+- Preserve existing schedule data.
+- Preserve progress indicators.
+- Maintain accurate date positioning.
+
+Use the Global Printing System.
+
+Excel export must contain actual editable schedule data, bars, colors, dates, activity details, and progress indicators.
+
+Do not replace the Gantt chart with a single screenshot.
+
+---
+
+# PART 7 – PHOTOGRAPHIC WORK PROGRESS REPORT
+
+## 7.1 Formatting Toolbar
+
+Add one formatting button that opens a comprehensive formatting menu.
+
+Include:
+
+- Font types and sizes.
+- Bold, italic, and underline.
+- Text colors.
+- Highlight colors.
+- Right, left, center, and justified alignment.
+- Line spacing.
+- Bulleted and numbered lists.
+- Paragraph spacing.
+- Borders.
+- Tables.
+- Indentation.
+- Other relevant Word-style formatting features.
+
+Do not display non-functional options.
+
+## 7.2 Image Management
+
+Remove black backgrounds behind images.
+
+Images must support:
+
+- Transparent surrounding space.
+- Adjustable width and height.
+- Resizing handles.
+- Position adjustment.
+- No unwanted colored backgrounds.
+
+Right-click image options:
+
+- Change image.
+- Resize image.
+- Change position.
+- Delete image.
+
+## 7.3 Word Export
+
+Requirements:
+
+- Preserve page order.
+- Prevent content overlap.
+- Maintain image positions.
+- Preserve fonts, alignment, colors, and spacing.
+- Avoid unexpected page breaks.
+- Allow editing after export.
+
+Do not use floating Text Boxes or Frames to contain the main document text.
+
+Use native Word paragraphs, structurally appropriate tables, and inline images where possible.
+
+Verify the result using actual Word rendering.
+
+## 7.4 AI Writing Assistant
+
+Integrate an online AI service, such as Gemini API or another suitable service with a free tier.
+
+Provide:
+
+- Sentence improvement.
+- Alternative wording.
+- Paragraph rewriting.
+- Technical language review.
+- Formal engineering language improvement.
+- Text clarity evaluation.
+- Discussion of suggested responses.
+
+Requirements:
+
+- Online operation.
+- Secure API key storage.
+- API failure handling.
+- Show suggestions before replacing original text.
+- Never overwrite original content automatically.
+- Clearly explain free-tier limitations.
+
+---
+
+# PART 8 – FIELD PHOTO GALLERY
+
+## 8.1 Image Organization
+
+Each image must support:
+
+- Description.
+- Project location.
+- Work category.
+- Material type.
+- Date.
+- Source.
+- Keywords.
+- Related observation ID.
+- Related IR reference, where applicable.
+
+Search and filter by:
+
+- Location.
+- Work type.
+- Material.
+- Date.
+- Keywords.
+- Observation number.
+- IR number.
+
+## 8.2 Image Printing
+
+Support:
+
+- A3 and A4.
+- 1, 2, 4, 6, 8, or 10 images per page.
+- Equal-sized image cells.
+- Adjustable captions.
+- Image descriptions.
+- Professional grid layouts.
+
+Do not display time and date above images by default in printed documents.
+
+Time and date may appear temporarily when viewing or selecting an image.
+
+---
+
+# PART 9 – WHATSAPP INTEGRATION
+
+## 9.1 WhatsApp Access Inside GEM
+
+Add a dedicated WhatsApp icon and section.
+
+Include:
+
+- Open WhatsApp Web.
+- Open WhatsApp Desktop where installed.
+- Connect or reconnect.
+- Import from WhatsApp.
+- Synchronize new media.
+- View imported files.
+- View synchronization history.
+- Configure the project group.
+- Configure import preferences.
+
+The WhatsApp icon must open the actual WhatsApp service.
+
+Do not create a simulated WhatsApp interface.
+
+## 9.2 Mobile Workflow
+
+The engineer must be able to:
+
+1. Open the designated project group on the mobile phone.
+2. Take a photograph.
+3. Send the photograph.
+4. Immediately record and send a voice note explaining the photograph.
+5. Complete the process without manually typing the description.
+
+Example voice note:
+
+"الصورة دي في منطقة البياتزا، الرخام فيه كسر في الحافة، والعمود المعدني الموجود في الخلف مايل، مطلوب مراجعة التثبيت وإصلاح الرخام قبل الاستلام."
+
+## 9.3 Import Workflow
+
+When returning to the office:
+
+1. Open GEM V6.
+2. Click WhatsApp.
+3. Connect WhatsApp using the supported method.
+4. Select the designated project group.
+5. Click Import / Synchronize.
+6. Retrieve new photographs and associated voice notes.
+7. Process the voice recordings.
+8. Convert speech to text.
+9. Match each voice note to its correct photograph.
+10. Display imported records in Pending Review.
+11. Allow review and correction.
+12. Save approved records permanently.
+
+Prevent duplicate imports.
+
+Maintain synchronization history.
+
+## 9.4 Technical Feasibility
+
+Before implementation, investigate the actual technical limitations of WhatsApp Web and WhatsApp Desktop.
+
+Do not assume that WhatsApp Web provides an official general-purpose API for reading arbitrary personal or group chat histories.
+
+Evaluate:
+
+- User-authorized WhatsApp Web/Desktop import workflows.
+- Exported chat history and associated media.
+- Locally downloaded WhatsApp files.
+- Official WhatsApp Business Platform capabilities.
+
+Do not use undocumented APIs or unauthorized scraping.
+
+Do not compromise the WhatsApp account or session.
+
+If automatic group synchronization is not reliably supported, explain the limitation and implement the closest reliable workflow.
+
+Do not claim fully automatic synchronization when manual export or download is required.
+
+## 9.5 Photo and Voice Matching
+
+Use:
+
+- Same WhatsApp group.
+- Same import session.
+- Message sequence.
+- Timestamps.
+- Sender identity where available.
+
+Support:
+
+- One photo and one voice note.
+- Multiple photos with corresponding voice notes.
+- Unmatched photographs.
+- Unmatched voice notes.
+- Multiple consecutive observations.
+
+Never attach an uncertain voice note automatically to the wrong photograph.
+
+Provide a manual matching screen when confidence is low.
+
+## 9.6 Speech-to-Text
+
+Support:
+
+- Arabic.
+- Egyptian Arabic dialect.
+- English.
+- Language detection where possible.
+
+Preserve the original audio.
+
+Store transcription separately.
+
+Allow editing.
+
+Distinguish between transcription, translation, and text improvement.
+
+Default to Arabic transcription when Arabic is spoken.
+
+Do not automatically translate Arabic into English.
+
+## 9.7 AI Description Processing
+
+Extract information only when explicitly supported by the voice recording:
+
+- Location.
+- Work category.
+- Material.
+- Observed problem.
+- Required corrective action.
+- Technical details.
+
+Do not invent dimensions, causes, locations, or conclusions.
+
+Leave uncertain fields unassigned.
+
+## 9.8 Pending Review – Mandatory Approval Workflow
+
+Create a dedicated section named:
+
+"الوارد للمراجعة – Pending Review"
+
+All imported photographs and voice notes must enter this section automatically after synchronization and processing.
+
+Display:
+
+- Photograph preview.
+- Transcribed voice note.
+- Original audio playback.
+- Suggested description.
+- Suggested location.
+- Suggested work category.
+- Suggested material.
+- Import date.
+- WhatsApp group.
+- Sender, where available.
+- Matching confidence.
+- Processing status.
+
+Allow:
+
+- Edit description.
+- Correct location.
+- Correct category.
+- Correct material.
+- Change photo/audio association.
+- Approve and Save.
+- Reject.
+
+## 9.9 Automatic Import and Final Approval
+
+Mandatory workflow:
+
+1. Automatic media import.
+2. Automatic speech processing.
+3. Automatic photo and audio matching.
+4. Automatic placement in Pending Review.
+5. Engineer reviews and corrects records.
+6. Engineer approves.
+7. Approved records enter the permanent Field Photo Gallery.
+
+Do not require manual importing of each individual image.
+
+Support batch import and batch approval after individual review.
+
+Never publish unapproved records as approved gallery records.
+
+Preserve pending records after application restart.
+
+Rejected records must remain recoverable for a configurable retention period.
+
+## 9.10 Final Gallery Storage
+
+After approval, save:
+
+- Original photograph.
+- Original voice recording.
+- Transcribed text.
+- Final approved description.
+- Location.
+- Work category.
+- Material.
+- Date.
+- Source.
+- Import reference.
+- Related observation ID.
+- Related IR reference.
+- Approval date.
+- Approval status.
+
+## 9.11 Synchronization Protection
+
+Implement:
+
+- Duplicate detection.
+- Failed import handling.
+- Retry.
+- Import history.
+- Media integrity checks.
+- Recovery after unexpected shutdown.
+- Protection against partial imports.
+- Clear processing statuses.
+
+Never delete original WhatsApp media during import.
+
+---
+
+# PART 10 – NEW MODULE: INSPECTION REQUEST MANAGEMENT (IR)
+
+## 10.1 Module Purpose
+
+Create a complete independent module inside GEM V6 dedicated to managing contractor Inspection Requests (IRs).
+
+The module must manage the complete IR lifecycle, starting from receiving the contractor's request, reviewing the submitted information, importing photographs, preparing consultant comments, issuing the inspection result, tracking revisions, and generating reports.
+
+This module must not be a simple text form.
+
+It must function as a complete Inspection Request Management System.
+
+It must be integrated with the existing database, Field Photo Gallery, reporting system, AI assistant, and Global Printing System.
+
+## 10.2 IR Main Dashboard
+
+Create a dedicated IR dashboard.
+
+Display:
+
+- Total IRs received.
+- IRs under review.
+- IRs awaiting inspection.
+- IRs awaiting consultant response.
+- IRs completed.
+- IRs approved.
+- IRs approved with comments.
+- IRs requiring resubmission.
+- Rejected IRs.
+- Overdue IRs.
+- Total revisions.
+- Average response time.
+
+Provide interactive cards.
+
+Clicking any card must open the relevant filtered IR records.
+
+Display recent IRs and pending actions.
+
+All statistics must be calculated from actual IR database records.
+
+## 10.3 IR Main Register
+
+Create a professional searchable IR register.
+
+Each IR must have its own unique record.
+
+Include the following fields:
+
+**A. Identification**
+
+- Internal IR ID.
+- Contractor IR reference number.
+- Project name.
+- IR title / subject.
+- Discipline.
+- Work category.
+- Work description.
+- Project location.
+- Zone / Area.
+- Building or structure, where applicable.
+- Contractor name, where applicable.
+
+**B. Submission Information**
+
+- Original submission date.
+- Date received by the consultant.
+- Date received by the PMC, if applicable.
+- Inspection requested date.
+- Inspection appointment date.
+- Actual inspection date.
+- Consultant response date.
+- Date returned to contractor.
+- Current revision number.
+- Previous revision reference.
+
+**C. Review Information**
+
+- Inspection result.
+- Consultant comments.
+- Outstanding observations.
+- Required corrective actions.
+- Review status.
+- Final closure date.
+
+**D. Classification**
+
+Provide configurable disciplines, including:
+
+- Architectural.
+- Civil.
+- Structural.
+- Landscape.
+- Marble.
+- Stainless Steel.
+- Metal Works.
+- Waterproofing.
+- Painting.
+- Flooring.
+- Ceiling.
+- Doors and Windows.
+- Electrical.
+- Mechanical.
+- Irrigation.
+- Palm Trees.
+- Planting.
+- Other.
+
+Allow the user to add, edit, and manage disciplines and work categories through Settings.
+
+The categories must be configurable, not hardcoded.
+
+## 10.4 New IR Creation
+
+Add a clear button:
+
+"New IR – IR جديد"
+
+When clicked, open a complete IR creation form.
+
+The engineer can:
+
+1. Enter the contractor's IR reference.
+2. Enter the IR title.
+3. Select the discipline.
+4. Select the work category.
+5. Select the location.
+6. Enter the submission date.
+7. Enter the received date.
+8. Enter the requested inspection date.
+9. Enter the actual inspection date.
+10. Enter the consultant response date.
+11. Enter the revision number.
+12. Write consultant comments.
+13. Attach photographs.
+14. Add additional pages.
+15. Select the inspection result.
+16. Save the IR.
+
+Generate an internal unique IR identifier automatically.
+
+Allow editing of the generated identifier only if necessary and subject to duplicate validation.
+
+## 10.5 Reusable Official IR Template
+
+This is a mandatory feature.
+
+The system must support importing an existing official IR form used by the project.
+
+The form must preserve the actual approved design and layout.
+
+The template must include:
+
+- EHAF logo.
+- Grand Egyptian Museum logo.
+- Official document header.
+- Project information.
+- Document title.
+- Contractor reference.
+- Inspection details.
+- Consultant review area.
+- Comments section.
+- Result section.
+- Signature areas where required.
+- Page numbering.
+
+Default paper size: A4.
+
+Allow the user to import an existing template from:
+
+- Word DOCX.
+- PDF.
+- An editable document, where supported.
+
+The user must be able to configure the official form once, review it, approve it, and save it as the default IR template.
+
+Do not recreate the official form based on assumptions.
+
+Use the supplied approved reference as the design source.
+
+Preserve the original header, logos, fonts, spacing, alignment, and document identity as closely as technically possible.
+
+Allow multiple templates if different IR types require different forms.
+
+## 10.6 IR Template Editor
+
+Provide a template management function.
+
+The user must be able to:
+
+- Import a template.
+- Edit the preamble.
+- Edit standard wording.
+- Adjust document fields.
+- Configure logos.
+- Configure header and footer.
+- Adjust margins.
+- Configure fonts.
+- Configure signature areas.
+- Save the template.
+- Preview the result.
+- Set a template as the default.
+
+The approved template must automatically be used when creating new IRs.
+
+Do not require the user to format each IR from scratch.
+
+Changes to a template must not modify previously issued IR documents.
+
+Maintain the template version used by each IR.
+
+## 10.7 IR Document Editor
+
+Every IR must have its own document editor.
+
+Allow:
+
+- Writing consultant comments.
+- Editing text.
+- Adding paragraphs.
+- Adding additional pages.
+- Inserting photographs.
+- Removing photographs.
+- Reordering photographs.
+- Adding captions.
+- Adding tables where necessary.
+- Adding technical notes.
+- Applying professional formatting.
+
+Provide the same AI writing assistance used in other document sections.
+
+The editor must support Arabic and English.
+
+Maintain proper right-to-left Arabic formatting.
+
+## 10.8 IR Photographic Attachments
+
+The engineer must be able to add photographs to any IR.
+
+Support:
+
+- Importing images from the computer.
+- Selecting images from the Field Photo Gallery.
+- Selecting approved WhatsApp-imported photographs.
+- Dragging and dropping images where supported.
+- Multiple images.
+- Image captions.
+- Image numbering.
+- Image descriptions.
+- Adding new pages.
+- Removing pages.
+- Rearranging pages.
+- Reordering images.
+
+Each image must remain linked to its original file and IR record.
+
+Do not duplicate original image files unnecessarily.
+
+Provide configurable image layouts.
+
+Support:
+
+- One large image per page.
+- Two images per page.
+- Four images per page.
+- Six images per page.
+- Custom image arrangements.
+
+All photographs must print clearly and proportionally.
+
+The user must be able to select which images appear in the printed IR.
+
+## 10.9 AI Assistance for IR Writing
+
+Integrate the same online AI service used in the photographic report and official letter sections.
+
+The AI assistant must understand the context of an engineering Inspection Request.
+
+Provide the following tools:
+
+1. Improve consultant comments.
+2. Rewrite technical observations.
+3. Suggest professional alternatives.
+4. Improve English wording.
+5. Improve Arabic wording.
+6. Correct grammar.
+7. Make comments shorter and clearer.
+8. Review the clarity of instructions.
+9. Suggest structured consultant responses.
+10. Review the consistency of comments.
+
+The AI must not automatically approve or reject an IR.
+
+The AI must not create technical acceptance decisions.
+
+The engineer remains responsible for the final inspection result.
+
+The original text must remain recoverable.
+
+All AI suggestions require user approval before insertion.
+
+## 10.10 IR Review Results and Classification
+
+Provide a dedicated result field.
+
+Support the following configurable result codes:
+
+- A.
+- B.
+- C.
+- Rejected / Reject.
+- Pending.
+- Not Inspected.
+- Other project-defined codes.
+
+Important:
+
+Do not assume the contractual meaning of A, B, or C.
+
+Allow the user to define and save the official meaning of each code according to the project's approved inspection procedure.
+
+Each IR must have one current official result.
+
+Preserve all previous results in the revision history.
+
+Display the current result clearly in the IR register.
+
+## 10.11 Revision Management
+
+This is a critical feature.
+
+The same contractor IR may be submitted more than once.
+
+The system must support:
+
+- Revision 0 / Original submission.
+- Revision 1.
+- Revision 2.
+- Revision 3.
+- Additional revisions as required.
+
+Do not create unrelated IR records for every revision.
+
+Each revision must remain linked to the original IR master record.
+
+Maintain a complete revision history.
+
+For every revision, store:
+
+- Revision number.
+- Submission date.
+- Received date.
+- Inspection date.
+- Consultant response date.
+- Consultant comments.
+- Result code.
+- Attached photographs.
+- Document version.
+- Previous revision reference.
+
+Provide a revision comparison function.
+
+Allow the engineer to compare two revisions and identify:
+
+- Changes in comments.
+- Changes in photographs.
+- Changes in status.
+- Changes in inspection dates.
+- Changes in result codes.
+
+Never overwrite previous revision records.
+
+Previous revisions must remain accessible and printable.
+
+The IR register must clearly display the latest revision and current status.
+
+## 10.12 IR Workflow and Status Tracking
+
+Implement a clear IR workflow.
+
+Suggested statuses:
+
+1. Received.
+2. Under Review.
+3. Inspection Scheduled.
+4. Inspected.
+5. Awaiting Consultant Response.
+6. Returned to Contractor.
+7. Approved.
+8. Approved with Comments.
+9. Rejected.
+10. Resubmission Required.
+11. Closed.
+
+Allow status configuration where required.
+
+Do not automatically close an IR merely because a response has been written.
+
+Maintain the actual status history with dates.
+
+Provide clear visual indicators for overdue and pending IRs.
+
+## 10.13 IR Saving and Archiving
+
+Every IR must be saved permanently in the IR module.
+
+Support:
+
+- Automatic saving.
+- Manual saving.
+- Editing.
+- Archiving.
+- Searching.
+- Filtering.
+- Printing.
+- Exporting.
+- Revision history.
+
+Do not delete historical revisions when a new revision is created.
+
+Provide recoverable deletion and confirmation.
+
+---
+
+# PART 11 – IR REPORTING AND ANALYTICS
+
+This is one of the most important functions of the new IR module.
+
+Create a dedicated IR Reports section.
+
+## 11.1 IR Summary Report
+
+Generate a comprehensive report showing:
+
+- Total IRs received.
+- Total IRs inspected.
+- Total pending IRs.
+- Total approved IRs.
+- Total approved with comments.
+- Total rejected IRs.
+- Total resubmissions.
+- Total closed IRs.
+- Total revisions.
+
+Display counts and percentages.
+
+## 11.2 Discipline Reports
+
+Allow filtering by:
+
+- Architectural.
+- Civil.
+- Structural.
+- Landscape.
+- Electrical.
+- Mechanical.
+- Marble.
+- Stainless Steel.
+- Metal Works.
+- Waterproofing.
+- Painting.
+- Flooring.
+- Palm Trees.
+- Planting.
+- Other categories.
+
+Allow multiple selections.
+
+Generate separate reports for each discipline.
+
+## 11.3 Location Reports
+
+Allow filtering by:
+
+- Project.
+- Zone.
+- Area.
+- Building.
+- Structure.
+- Plaza / Piazza.
+- Main Hall.
+- Landscape areas.
+- Other configured locations.
+
+Allow multiple location selections.
+
+## 11.4 Result Distribution Report
+
+Generate statistics showing:
+
+- Number of A results.
+- Number of B results.
+- Number of C results.
+- Number of Rejected results.
+- Number of Pending results.
+- Number of other configured results.
+
+Display:
+
+- Total count.
+- Percentage.
+- Distribution chart.
+- Comparison by discipline.
+- Comparison by location.
+- Comparison by date range.
+
+Ensure that result statistics use the latest official result for each IR when calculating the current register summary.
+
+Provide a separate historical analysis when the user wants to analyze all revision outcomes.
+
+Do not count every revision as a separate unique IR in the main total.
+
+## 11.5 Revision Analysis
+
+Provide reports showing:
+
+- IRs with Revision 0 only.
+- IRs with Revision 1.
+- IRs with Revision 2.
+- IRs with Revision 3 or more.
+- Number of IRs resubmitted.
+- Number of IRs rejected at each revision.
+- Number of IRs approved after resubmission.
+- Average revisions per IR.
+
+Allow comparisons between disciplines and locations.
+
+## 11.6 Date and Response Time Reports
+
+Filter by:
+
+- Submission date.
+- Received date.
+- Inspection date.
+- Consultant response date.
+- Closure date.
+
+Calculate:
+
+- Average response time.
+- Maximum response time.
+- Minimum response time.
+- Pending duration.
+- Overdue IRs.
+- Monthly IR submissions.
+- Monthly IR responses.
+
+Distinguish calendar days from working days.
+
+Allow configuration of working days and official holidays if required.
+
+Do not calculate missing dates as zero-day response times.
+
+## 11.7 IR Detailed Register Report
+
+Generate a detailed report containing:
+
+- IR reference.
+- Internal ID.
+- Subject.
+- Discipline.
+- Work category.
+- Location.
+- Revision number.
+- Submission date.
+- Received date.
+- Inspection date.
+- Response date.
+- Current result.
+- Consultant comments.
+- Current status.
+
+Allow selecting which columns appear.
+
+## 11.8 IR Report Filters
+
+Provide a professional filtering interface.
+
+The engineer must be able to combine filters such as:
+
+- Discipline = Architectural.
+- Location = Piazza.
+- Work category = Marble.
+- Result = B.
+- Revision = 1.
+- Date range = Selected period.
+
+Allow saving frequently used filter combinations.
+
+Provide a Clear Filters function.
+
+All reports must be based on actual database records.
+
+## 11.9 IR Report Export and Printing
+
+Support:
+
+- A4 and A3.
+- Portrait and Landscape.
+- PDF.
+- Excel.
+- Word where appropriate.
+- Print preview.
+
+Excel reports must include:
+
+- Professional formatting.
+- Working filters.
+- Correct formulas.
+- Charts where appropriate.
+- Editable cells.
+- Proper column widths.
+- Correct data types.
+- Print settings.
+
+Allow the user to select fields, sections, and report content.
+
+Images must be included when requested.
+
+Do not use screenshots instead of editable Excel data.
+
+---
+
+# PART 12 – OFFICIAL LETTERS
+
+## 12.1 Formatting Toolbar
+
+Use the same comprehensive formatting system described in Part 7.
+
+Provide one formatting button that opens the available formatting controls.
+
+## 12.2 Word Export
+
+Requirements:
+
+- Editable native Word text.
+- No Text Boxes or Frames for main text.
+- Preserve fonts.
+- Preserve alignment.
+- Preserve colors.
+- Preserve paragraph spacing.
+- Preserve headers and footers.
+- Preserve document structure.
+
+## 12.3 AI Writing Assistant
+
+Support:
+
+- Formal contractor letters.
+- Consultant correspondence.
+- Technical observations.
+- Warning letters.
+- Replies.
+- Alternative formal wording.
+- Arabic and English writing assistance.
+
+Never replace original content without user approval.
+
+---
+
+# PART 13 – REPORTS AND CROSS-MODULE ANALYTICS
+
+Develop reporting functions for all relevant application sections.
+
+Include:
+
+- Observation Register Reports.
+- Inspection Request Reports.
+- Photographic Inspection Reports.
+- Discipline Summaries.
+- Area Distribution Reports.
+- Open and Closed Observation Reports.
+- Contractor Progress Reports.
+- IR Status Reports.
+- IR Revision Reports.
+- IR Response Time Reports.
+- Project Statistics.
+- Other reports based on actual application data.
+
+Provide dedicated report access buttons.
+
+Allow:
+
+- Field selection.
+- Date ranges.
+- Filters.
+- Show/hide sections.
+- Layout customization.
+- Printing.
+- Excel export.
+
+---
+
+# PART 14 – GLOBAL SEARCH
+
+Create a unified search function across relevant application sections.
+
+Allow searching for:
+
+- Observation numbers.
+- IR numbers.
+- IR revisions.
+- Locations.
+- Disciplines.
+- Work categories.
+- Image descriptions.
+- Keywords.
+- Official letter references.
+- Report references.
+
+Search results must indicate the source module.
+
+Clicking a result must open the original record.
+
+The search must respect actual database records and must not return fabricated results.
+
+---
+
+# PART 15 – AUDIT TRAIL AND CHANGE HISTORY
+
+Implement a reliable Audit Trail.
+
+Track important user actions.
+
+Include:
+
+- Record creation.
+- Record editing.
+- Record deletion.
+- Status changes.
+- IR result changes.
+- Revision creation.
+- Photo additions and removals.
+- Approval actions.
+- Rejections.
+- Template changes.
+- Important configuration changes.
+
+Store:
+
+- Record ID.
+- Action type.
+- Previous value where applicable.
+- New value where applicable.
+- Date and time.
+- User identity where available.
+
+For the current single-user workflow, identify the active application user.
+
+Allow viewing the history of individual observations and IRs.
+
+Do not allow normal record editing to silently erase historical changes.
+
+---
+
+# PART 16 – DATABASE BACKUP AND RESTORE
+
+Implement a complete backup and restore system.
+
+Backups must include:
+
+- Main database.
+- Project records.
+- Images.
+- Voice recordings.
+- Attachments.
+- Drawing files.
+- Templates.
+- Configuration files.
+- Relevant application data.
+
+Requirements:
+
+- Automatic scheduled backups.
+- Manual backup.
+- Restore from backup.
+- Backup integrity verification.
+- Clear backup timestamps.
+- Backup destination configuration.
+- Recovery after unexpected shutdown.
+- Protection against incomplete backups.
+
+Before restoring, create a backup of the current data.
+
+Never overwrite project data without explicit confirmation.
+
+A backup containing only the database without its linked media files is not considered a complete project backup.
+
+---
+
+# PART 17 – DELETED RECORD RECOVERY
+
+Implement a recoverable deletion mechanism.
+
+Support recovery of:
+
+- Observations.
+- IRs.
+- IR revisions.
+- Images.
+- Attachments.
+- Other important records.
+
+Normal deletion should move records to a recoverable deleted-items area where appropriate.
+
+Permanent deletion must require explicit confirmation.
+
+Preserve database relationships and file integrity.
+
+---
+
+# PART 18 – STABILITY AND PERFORMANCE
+
+The application must remain stable when handling:
+
+- Large numbers of photographs.
+- Large attachments.
+- Large databases.
+- Complete project records.
+- Multiple imported media files.
+- Large drawings.
+- PDF plans.
+- Extensive IR histories.
+- Large Excel and Word exports.
+
+Implement:
+
+- Lazy loading.
+- Image thumbnails.
+- Background processing.
+- Efficient database queries.
+- Memory management.
+- Safe file handling.
+- Error handling.
+- Database integrity checks.
+- Progress indicators for lengthy operations.
+
+The application must not freeze or close unexpectedly during normal operations.
+
+Do not load all full-resolution photographs into memory simultaneously.
+
+Long-running operations should not block the user interface.
+
+---
+
+# PART 19 – AUTOMATIC SAVING
+
+Implement reliable automatic saving.
+
+Requirements:
+
+- Save user changes promptly.
+- Protect against sudden shutdown.
+- Protect against power failure.
+- Prevent partial database writes.
+- Use database transactions where appropriate.
+- Maintain recovery mechanisms.
+- Provide clear save status.
+- Avoid data loss during image imports and editing.
+
+Pending WhatsApp records must also be saved automatically and remain recoverable after restart.
+
+IR records and revisions must be protected by the same saving mechanism.
+
+---
+
+# PART 20 – UNDO AND REDO
+
+Implement Ctrl+Z for relevant editing operations.
+
+Support:
+
+- Text editing.
+- Drawing operations.
+- Pin placement.
+- Image changes.
+- Record modifications.
+- Other reversible actions.
+
+Provide Ctrl+Y or an equivalent redo mechanism.
+
+Ctrl+Z must operate within the correct active editing context.
+
+Do not interpret Ctrl+Z as deleting an entire record without confirmation.
+
+Maintain safe undo history and database integrity.
+
+---
+
+# PART 21 – INSTALLATION AND DOWNLOAD
+
+Provide a clear Download / Export Application option where technically appropriate.
+
+The distribution package must contain:
+
+- Application files.
+- Required runtime components.
+- Database and project data, where intended.
+- Supporting files.
+- Required dependencies.
+- Clear launcher.
+
+Requirements:
+
+- One straightforward installation or launch procedure.
+- Desktop shortcut during initial setup.
+- Grand Egyptian Museum logo as the application shortcut icon, subject to asset availability.
+- Preserve project data between updates.
+- Never overwrite user data when installing a new version.
+- Provide backup and restore.
+
+Select and test the appropriate deployment method for the existing technology.
+
+Do not claim that every ZIP archive can run as a self-contained executable without installation.
+
+---
+
+# PART 22 – DEVELOPMENT PHASES
+
+Do not implement all features in one uncontrolled development operation.
+
+Use the following controlled development sequence.
+
+## Phase 1 – Existing Project Audit
+
+- Inspect source code.
+- Inspect database.
+- Identify existing functionality.
+- Identify bugs.
+- Establish backup.
+- Prepare change-impact report.
+- Prepare implementation plan.
+
+No source modification during this phase.
+
+## Phase 2 – Core Application Improvements
+
+- Dashboard.
+- Global printing.
+- Observation register.
+- Drawing and pins.
+- Gantt chart.
+
+## Phase 3 – Documents and Reporting
+
+- Photographic reports.
+- Word export.
+- Official letters.
+- Excel export.
+- Reporting functions.
+
+## Phase 4 – IR Management System
+
+- IR dashboard.
+- IR register.
+- Official template import.
+- Template editor.
+- New IR creation.
+- IR document editor.
+- Image attachments.
+- AI writing assistance.
+- Result codes.
+- Revision management.
+- Workflow.
+- IR analytics.
+- IR report export.
+
+## Phase 5 – WhatsApp Integration
+
+- WhatsApp access.
+- Technical feasibility.
+- Import workflow.
+- Voice note handling.
+- Speech-to-text.
+- Photo/audio matching.
+- Pending Review.
+- Engineer approval.
+- Gallery integration.
+- Synchronization history.
+
+## Phase 6 – Cross-Module Improvements
+
+- Global search.
+- Audit Trail.
+- Backup and restore.
+- Deleted-record recovery.
+
+## Phase 7 – Stability and Deployment
+
+- Auto-save.
+- Undo.
+- Performance.
+- Database recovery.
+- Installation.
+- Packaging.
+- Final testing.
+
+Each phase must be completed and approved before moving to the next.
+
+---
+
+# PART 23 – MANDATORY TESTING AND ACCEPTANCE CRITERIA
+
+Do not accept any feature merely because its button appears on the screen.
+
+Every feature must pass actual functional testing.
+
+## 23.1 Dashboard
+
+- Statistics match database records.
+- Navigation works.
+- Filters work.
+- IR statistics are accurate.
+
+## 23.2 Printing
+
+- A3 and A4.
+- Portrait and Landscape.
+- Preview matches output.
+- No unwanted controls appear.
+
+## 23.3 Drawings
+
+- Zoom.
+- Pan.
+- Position preservation.
+- Print position accuracy.
+
+## 23.4 Observation Register
+
+- Create.
+- Edit.
+- Save.
+- Multiple images.
+- Printing.
+- Excel export.
+
+## 23.5 Gantt
+
+- Weekly divisions.
+- Today Line.
+- Correct date positioning.
+- Excel export.
+
+## 23.6 Documents
+
+- Word export.
+- Editable content.
+- Correct images.
+- Page layout.
+- Print preview.
+
+## 23.7 IR Module
+
+Mandatory end-to-end tests:
+
+1. Import the actual approved IR template.
+2. Configure the template.
+3. Save it as the default.
+4. Create a new IR.
+5. Enter the contractor reference.
+6. Select Architectural discipline.
+7. Select Marble work category.
+8. Select the project location.
+9. Enter submission and received dates.
+10. Add consultant comments.
+11. Attach photographs.
+12. Add additional pages.
+13. Preview the document.
+14. Print the IR.
+15. Export to Word or PDF where supported.
+16. Save the IR.
+17. Reopen the IR and verify all information.
+18. Issue a review result.
+19. Create Revision 1.
+20. Update comments and photographs.
+21. Create Revision 2.
+22. Verify the complete revision history.
+23. Compare Revision 1 and Revision 2.
+24. Generate an IR register report.
+25. Filter by Architectural discipline.
+26. Filter by Marble.
+27. Filter by location.
+28. Filter by A, B, C, and Rejected results.
+29. Filter by revision number.
+30. Verify that report totals are accurate.
+31. Export the report to Excel.
+32. Restart the application.
+33. Verify that all records and attachments remain available.
+
+Also test:
+
+- Multiple IRs with identical subjects.
+- Different contractor references.
+- Missing dates.
+- Duplicate IR references.
+- Multiple revisions.
+- Rejected IRs.
+- Pending IRs.
+- IRs with no photographs.
+- IRs with many photographs.
+- Template changes.
+- Historical document preservation.
+
+## 23.8 WhatsApp
+
+1. Send a photograph from a mobile phone.
+2. Send an Arabic voice note immediately after it.
+3. Connect WhatsApp using the supported method.
+4. Import both.
+5. Convert the voice note to Arabic text.
+6. Verify correct image/audio matching.
+7. Display the record in Pending Review.
+8. Restart the application.
+9. Verify that pending records remain available.
+10. Edit the description.
+11. Approve and save.
+12. Verify appearance in the approved gallery.
+13. Verify original audio preservation.
+14. Synchronize again.
+15. Verify no duplicates.
+
+Test multiple images, unmatched voice notes, poor audio quality, failed API connections, interrupted imports, and uncertain matching.
+
+## 23.9 Data Protection
+
+- Backup and restore.
+- Database integrity.
+- Attachment integrity.
+- Audit Trail.
+- Deleted-record recovery.
+- Recovery after unexpected shutdown.
+- Upgrade without data loss.
+
+---
+
+# PART 24 – FINAL DELIVERY REQUIREMENTS
+
+Before delivering the modified application:
+
+1. Provide a complete summary of implemented features.
+2. Identify features that could not be implemented.
+3. Explain technical limitations.
+4. Provide actual test results.
+5. Identify unresolved bugs.
+6. Confirm existing project data preservation.
+7. Provide the final application package.
+8. Provide backup and recovery instructions.
+9. Provide a list of modified files.
+10. Provide database migration details, if applicable.
+11. Provide instructions for operating the new IR module.
+12. Provide instructions for WhatsApp synchronization.
+
+## FINAL DEVELOPMENT RULE
+
+Do not modify anything outside the requested scope.
+
+Do not sacrifice existing functionality or application stability to implement a new feature.
+
+If a requested feature conflicts with the existing architecture, database integrity, WhatsApp technical limitations, or application stability, stop and explain the issue before proceeding.
+
+The final result must be a fully functional, tested, professional construction management application.
+
+It must not be merely a visual redesign or a collection of non-functional interface elements.
+
+**The existing GEM V6 application is the foundation. Enhance it carefully, preserve its working functionality, and introduce new modules through controlled and tested development.**
