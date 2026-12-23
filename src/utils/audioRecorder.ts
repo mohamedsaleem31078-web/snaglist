@@ -77,10 +77,13 @@ export class UniversalVoiceRecorder {
   private inputSampleRate = 44100;
   private peakLevel = 0;
   private startedAt = 0;
+  private muteGainNode: GainNode | null = null;
+  private isStopped = false;
   private mode: 'wav' | 'media_recorder' = 'wav';
   private onLevel?: (level: number) => void;
 
   async start(onLevel?: (level: number) => void): Promise<void> {
+    this.isStopped = false;
     this.onLevel = onLevel;
     this.pcmChunks = [];
     this.mediaChunks = [];
@@ -97,9 +100,27 @@ export class UniversalVoiceRecorder {
         echoCancellation: true,
         noiseSuppression: true,
         autoGainControl: true,
-        channelCount: 1,
       },
     });
+
+    // Always attach parallel MediaRecorder when supported so if ScriptProcessorNode outputs flat zeros on mobile, we never lose audio.
+    if (typeof MediaRecorder !== 'undefined') {
+      try {
+        const candidates = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg'];
+        const supported = candidates.find((c) => MediaRecorder.isTypeSupported(c));
+        this.mediaRecorder = supported
+          ? new MediaRecorder(this.stream, { mimeType: supported })
+          : new MediaRecorder(this.stream);
+        this.mediaRecorder.ondataavailable = (ev) => {
+          if (ev.data && ev.data.size > 0) {
+            this.mediaChunks.push(ev.data);
+          }
+        };
+        this.mediaRecorder.start(250);
+      } catch {
+        this.mediaRecorder = null;
+      }
+    }
 
     const AudioCtx =
       window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
@@ -132,8 +153,11 @@ export class UniversalVoiceRecorder {
           this.onLevel?.(normalizedLevel);
         };
 
+        this.muteGainNode = this.audioCtx.createGain();
+        this.muteGainNode.gain.value = 0;
         this.sourceNode.connect(this.processorNode);
-        this.processorNode.connect(this.audioCtx.destination);
+        this.processorNode.connect(this.muteGainNode);
+        this.muteGainNode.connect(this.audioCtx.destination);
         this.mode = 'wav';
         return;
       } catch {
@@ -141,24 +165,37 @@ export class UniversalVoiceRecorder {
       }
     }
 
-    // Fallback to MediaRecorder if AudioContext fails
     this.mode = 'media_recorder';
-    const candidates = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg'];
-    const supported = candidates.find((c) => typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported(c));
-    this.mediaRecorder = supported
-      ? new MediaRecorder(this.stream, { mimeType: supported })
-      : new MediaRecorder(this.stream);
-
-    this.mediaRecorder.ondataavailable = (ev) => {
-      if (ev.data && ev.data.size > 0) {
-        this.mediaChunks.push(ev.data);
-      }
-    };
-    this.mediaRecorder.start(250);
+    if (!this.mediaRecorder) {
+      throw new Error('MIC_UNSUPPORTED');
+    }
   }
 
   async stop(): Promise<RecordedAudioResult> {
+    if (this.isStopped) {
+      return {
+        blob: new Blob([], { type: 'audio/wav' }),
+        mimeType: 'audio/wav',
+        durationMs: 0,
+        peakLevel: 0,
+      };
+    }
+    this.isStopped = true;
     const durationMs = Math.max(0, Date.now() - this.startedAt);
+
+    // Finalize parallel MediaRecorder cleanly first
+    const recorder = this.mediaRecorder;
+    if (recorder && recorder.state !== 'inactive') {
+      await new Promise<void>((resolve) => {
+        recorder.onstop = () => resolve();
+        try {
+          recorder.stop();
+        } catch {
+          resolve();
+        }
+      });
+    }
+    this.mediaRecorder = null;
 
     if (this.mode === 'wav') {
       this.cleanupAudioNodes();
@@ -172,38 +209,32 @@ export class UniversalVoiceRecorder {
       }
       this.pcmChunks = [];
 
-      const downsampled = downsampleBuffer(merged, this.inputSampleRate, 16000);
-      const wavBlob = encodeWavFromFloat32(downsampled, 16000);
-      return {
-        blob: wavBlob,
-        mimeType: 'audio/wav',
-        durationMs,
-        peakLevel: this.peakLevel,
-      };
+      // If ScriptProcessor captured real signal (or no MediaRecorder fallback exists), return clean 16kHz WAV
+      if (this.peakLevel >= 0.0008 || this.mediaChunks.length === 0) {
+        this.mediaChunks = [];
+        const downsampled = downsampleBuffer(merged, this.inputSampleRate, 16000);
+        const wavBlob = encodeWavFromFloat32(downsampled, 16000);
+        return {
+          blob: wavBlob,
+          mimeType: 'audio/wav',
+          durationMs,
+          peakLevel: this.peakLevel,
+        };
+      }
+    } else {
+      this.cleanupAudioNodes();
+      this.stopStream();
     }
-
-    // MediaRecorder fallback stop
-    const recorder = this.mediaRecorder;
-    if (recorder && recorder.state !== 'inactive') {
-      await new Promise<void>((resolve) => {
-        recorder.onstop = () => resolve();
-        try {
-          recorder.stop();
-        } catch {
-          resolve();
-        }
-      });
-    }
-    this.stopStream();
 
     const rawMime = (recorder?.mimeType || 'audio/webm').split(';')[0].trim() || 'audio/webm';
     const blob = new Blob(this.mediaChunks, { type: rawMime });
     this.mediaChunks = [];
+    this.pcmChunks = [];
     return {
       blob,
       mimeType: rawMime,
       durationMs,
-      peakLevel: 0.2,
+      peakLevel: Math.max(0.2, this.peakLevel),
     };
   }
 
@@ -232,6 +263,11 @@ export class UniversalVoiceRecorder {
     } catch {
       // ignore
     }
+    try {
+      this.muteGainNode?.disconnect();
+    } catch {
+      // ignore
+    }
     if (this.audioCtx) {
       try {
         void this.audioCtx.close();
@@ -241,6 +277,7 @@ export class UniversalVoiceRecorder {
     }
     this.processorNode = null;
     this.sourceNode = null;
+    this.muteGainNode = null;
     this.audioCtx = null;
   }
 

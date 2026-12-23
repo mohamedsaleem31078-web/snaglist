@@ -1,10 +1,10 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useRef } from 'react';
 import {
   FileCheck, Plus, Search, Printer, FileText, Download,
   History, GitCompare, LayoutTemplate, CheckCircle2, Clock,
-  AlertTriangle, XCircle, Trash2, ArrowRight, ArrowLeft,
+  AlertTriangle, XCircle, Trash2, Upload,
   Paperclip, Link2, Camera, Lock, Eye, Sliders, ArrowUp, ArrowDown, X,
-  ImagePlus, Save
+  ImagePlus, Save, LayoutList, ChevronDown, FileSpreadsheet
 } from 'lucide-react';
 import {
   CIRCommentSheetData, DailyPhoto, Discipline, IRActionCodeLong, IRAttachment,
@@ -15,15 +15,24 @@ import {
 import { compressImage } from '../utils/imageCompressor';
 import { exportIRRegisterXlsx } from '../utils/excelExportV6';
 import { exportIRFormToDocx } from '../utils/wordExportV6';
+import { parseWordDocumentToIR } from '../utils/wordImportIr';
+import { printIsolatedElement } from '../utils/universalExporter';
+import { WorkspaceSubBar } from './ui/WorkspaceSubBar';
+import { sanitizeReportHtml } from '../utils/htmlSanitizer';
+import { useClickOutside, broadcastCloseOtherDropdowns } from '../hooks/useClickOutside';
+import { IrKpiSummaryRow } from './ir/IrKpiSummaryRow';
+import { IrTemplateEditorSection } from './ir/IrTemplateEditorSection';
+import { DocumentsView } from './DocumentsView';
+import { buildIrFrozenSnapshot } from '../utils/irReportBuilder';
 
 type IRSubTab =
-  | 'dashboard'
+  | 'workbench'
   | 'official_forms'
-  | 'register'
-  | 'pending'
-  | 'revisions'
-  | 'reports'
+  | 'revisions_reports'
+  | 'documents'
   | 'templates';
+
+type IRWorkbenchMode = 'detail' | 'kanban' | 'register' | 'pending';
 
 interface IRManagementViewProps {
   project: ProjectMetadata;
@@ -63,7 +72,15 @@ export const IRManagementView: React.FC<IRManagementViewProps> = ({
   language,
 }) => {
   const isAr = language === 'ar';
-  const [subTab, setSubTab] = useState<IRSubTab>('dashboard');
+  const [subTab, setSubTab] = useState<IRSubTab>('workbench');
+  const [workbenchMode, setWorkbenchMode] = useState<IRWorkbenchMode>('detail');
+  const [revReportMode, setRevReportMode] = useState<'revisions' | 'reports'>('revisions');
+  const [showHeaderExportMenu, setShowHeaderExportMenu] = useState(false);
+  const [showDetailExportMenu, setShowDetailExportMenu] = useState(false);
+  const headerExportRef = useRef<HTMLDivElement>(null);
+  const detailExportRef = useRef<HTMLDivElement>(null);
+  useClickOutside(headerExportRef, showHeaderExportMenu, () => setShowHeaderExportMenu(false), 'ir-header-export');
+  useClickOutside(detailExportRef, showDetailExportMenu, () => setShowDetailExportMenu(false), 'ir-detail-export');
   const [selectedIrId, setSelectedIrId] = useState<string>(irMasters[0]?.id || '');
 
   // Register filters
@@ -110,11 +127,15 @@ export const IRManagementView: React.FC<IRManagementViewProps> = ({
   const [printIncludeCirSheet, setPrintIncludeCirSheet] = useState(true);
   const [printIncludePhotoPages, setPrintIncludePhotoPages] = useState(true);
 
-  // Official Forms Studio state (Form 1: IR, Form 2: CIR, Form 3+: 4-photos-per-A4)
+  // Official Forms Studio state (Form 1: IR, Form 2: CIR, Form 3+: Configurable Photos-per-A4 Appendix)
   const [formSaveMessage, setFormSaveMessage] = useState<string | null>(null);
   const [galleryPickerTarget, setGalleryPickerTarget] = useState<{ pageId: string; slotIndex: number } | null>(null);
+  const [openFormatPageId, setOpenFormatPageId] = useState<string | null>(null);
+  const [confirmDeleteIrId, setConfirmDeleteIrId] = useState<string | null>(null);
   const [reportDiscFilter, setReportDiscFilter] = useState<string>('all');
   const [reportCodeFilter, setReportCodeFilter] = useState<string>('all');
+  const [isImportingWord, setIsImportingWord] = useState(false);
+  const wordImportInputRef = useRef<HTMLInputElement>(null);
 
   const discMap = useMemo(() => new Map(disciplines.map((d) => [d.id, d])), [disciplines]);
   const obsMap = useMemo(() => new Map(observations.map((o) => [o.id, o])), [observations]);
@@ -249,6 +270,37 @@ export const IRManagementView: React.FC<IRManagementViewProps> = ({
       return disciplines.find((d) => d.code === 'MECH')?.id || disciplines[0]?.id || 'mep';
     }
     return disciplines.find((d) => d.code === 'ARCH')?.id || disciplines[0]?.id || 'arch';
+  };
+
+  const handleImportWordIRFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setIsImportingWord(true);
+    setFormErrorMessage(null);
+    try {
+      const bundle = await parseWordDocumentToIR(file, engineerName);
+      onAddIR(bundle.irMaster);
+      setSelectedIrId(bundle.irMaster.id);
+      setDraftIr(null);
+      setSubTab('official_forms');
+      setFormSaveMessage(
+        isAr
+          ? `تم استيراد ملف Word بنجاح وتوزيع بياناته على القسم: ${bundle.extractedSummary}`
+          : `Word IR imported across all tabs: ${bundle.extractedSummary}`
+      );
+      setTimeout(() => setFormSaveMessage(null), 6000);
+    } catch (err) {
+      console.error('Word IR import error:', err);
+      setFormErrorMessage(
+        isAr
+          ? 'تعذر قراءة ملف Word — تأكد أن الملف بصيغة (.docx) صالحة لطلب فحص IR.'
+          : 'Could not parse Word file — please select a valid (.docx) IR form.'
+      );
+      setTimeout(() => setFormErrorMessage(null), 5000);
+    } finally {
+      setIsImportingWord(false);
+    }
   };
 
   // Start a fresh New Inspection Request directly on the exact Official Form (IR + optional CIR + 4-Photo Pages)
@@ -507,60 +559,16 @@ export const IRManagementView: React.FC<IRManagementViewProps> = ({
       .filter(Boolean) as string[];
     const nowIso = new Date().toISOString();
 
-    const frozenHtml = `
-      <div style="font-family:Cairo,Arial,sans-serif;padding:24px;color:#0f172a;border:2px solid #0f2237;background:#fff;">
-        <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #cbd5e1;padding-bottom:12px;margin-bottom:14px;">
-          <img src="${tpl.headerLeftLogo}" style="height:52px;" />
-          <div style="text-align:center;">
-            <div style="font-weight:900;font-size:16px;color:#0f2237;">${tpl.headerTitleAr}</div>
-            <div style="font-size:11px;color:#475569;font-weight:700;">${tpl.headerTitleEn}</div>
-          </div>
-          <img src="${tpl.headerRightLogo}" style="height:36px;" />
-        </div>
-        <table style="width:100%;border-collapse:collapse;font-size:12px;margin-bottom:14px;">
-          <tr><td style="padding:6px;border:1px solid #cbd5e1;background:#f8fafc;font-weight:bold;">IR Reference</td><td style="padding:6px;border:1px solid #cbd5e1;font-weight:bold;">${ir.irReference} (Rev. ${rev.revisionNumber})</td></tr>
-          <tr><td style="padding:6px;border:1px solid #cbd5e1;background:#f8fafc;font-weight:bold;">Discipline</td><td style="padding:6px;border:1px solid #cbd5e1;">${disc ? `${disc.nameAr} / ${disc.nameEn}` : ir.disciplineId}</td></tr>
-          <tr><td style="padding:6px;border:1px solid #cbd5e1;background:#f8fafc;font-weight:bold;">Work / Activity</td><td style="padding:6px;border:1px solid #cbd5e1;">${ir.workTitle}</td></tr>
-          <tr><td style="padding:6px;border:1px solid #cbd5e1;background:#f8fafc;font-weight:bold;">Location</td><td style="padding:6px;border:1px solid #cbd5e1;">${ir.locationZone}</td></tr>
-          <tr><td style="padding:6px;border:1px solid #cbd5e1;background:#f8fafc;font-weight:bold;">Received / Reviewed</td><td style="padding:6px;border:1px solid #cbd5e1;">${rev.receivedDate} / ${rev.reviewedDate || '-'}</td></tr>
-          <tr><td style="padding:6px;border:1px solid #cbd5e1;background:#f8fafc;font-weight:bold;">Result Code</td><td style="padding:6px;border:1px solid #cbd5e1;font-weight:bold;color:${badge.color};">${rev.resultCode} - ${badge.labelAr} (${badge.labelEn})</td></tr>
-          <tr><td style="padding:6px;border:1px solid #cbd5e1;background:#f8fafc;font-weight:bold;">Notes</td><td style="padding:6px;border:1px solid #cbd5e1;">${rev.notes || '-'}</td></tr>
-          <tr><td style="padding:6px;border:1px solid #cbd5e1;background:#f8fafc;font-weight:bold;">Consultant Comments</td><td style="padding:6px;border:1px solid #cbd5e1;">${rev.reviewerComments || '-'}</td></tr>
-        </table>
-        <div style="font-size:10px;color:#64748b;border-top:1px solid #e2e8f0;padding-top:8px;">
-          Issued Snapshot Locked At: ${new Date(nowIso).toLocaleString()} | Template: ${tpl.name} | Linked Obs: ${linkedSerials.join(', ') || 'None'}
-        </div>
-      </div>
-    `;
-
-    const snapshot: IRIssuedSnapshot = {
-      issuedAt: nowIso,
-      issuedBy: engineerName,
-      templateId: tpl.id,
-      templateName: tpl.name,
-      headerLeftLogo: tpl.headerLeftLogo,
-      headerRightLogo: tpl.headerRightLogo,
-      titleAr: tpl.headerTitleAr,
-      titleEn: tpl.headerTitleEn,
-      irReference: ir.irReference,
-      revisionNumber: rev.revisionNumber,
-      disciplineLabel: disc ? `${disc.nameAr} / ${disc.nameEn}` : ir.disciplineId,
-      workTitle: ir.workTitle,
-      locationZone: ir.locationZone,
-      drawingRef: ir.drawingRef,
-      receivedDate: rev.receivedDate,
-      reviewedDate: rev.reviewedDate,
-      resultCode: rev.resultCode,
-      resultLabelAr: badge.labelAr,
-      resultLabelEn: badge.labelEn,
-      statusLabelAr: badge.labelAr,
-      statusLabelEn: badge.labelEn,
-      notes: rev.notes,
-      reviewerComments: rev.reviewerComments,
-      linkedObservationSerials: linkedSerials,
-      linkedPhotoCount: rev.linkedPhotoIds.length,
-      frozenHtml,
-    };
+    const snapshot = buildIrFrozenSnapshot({
+      ir,
+      rev,
+      template: tpl,
+      discipline: disc,
+      badge,
+      linkedSerials,
+      engineerName,
+      issuedAtIso: nowIso,
+    });
 
     const updatedRevs = ir.revisions.map((r) =>
       r.id === rev.id ? { ...r, issuedSnapshot: snapshot, updatedAt: nowIso } : r
@@ -722,6 +730,8 @@ export const IRManagementView: React.FC<IRManagementViewProps> = ({
     const nextPage: IRPhotoAppendixPage = {
       id: `ir-photo-page-${Date.now()}`,
       pageTitle: `Photographic Appendix — Sheet ${existing.length + 1}`,
+      layoutCols: 2,
+      photosPerPage: 4,
       items: [],
     };
     saveTargetFormIr(
@@ -730,8 +740,30 @@ export const IRManagementView: React.FC<IRManagementViewProps> = ({
         photoAppendixPages: [...existing, nextPage],
         updatedAt: new Date().toISOString(),
       },
-      `Added 4-Photo A4 Page to ${activeFormIR.irReference}`
+      `Added Photo Appendix Page to ${activeFormIR.irReference}`
     );
+  };
+
+  const handleUpdatePhotoPageConfig = (pageId: string, patch: Partial<IRPhotoAppendixPage>) => {
+    if (!activeFormIR) return;
+    const pages = (activeFormIR.photoAppendixPages || []).map((p) =>
+      p.id === pageId ? { ...p, ...patch } : p
+    );
+    saveTargetFormIr({ ...activeFormIR, photoAppendixPages: pages, updatedAt: new Date().toISOString() });
+  };
+
+  const handleUpdatePhotoItemProps = (
+    pageId: string,
+    itemId: string,
+    patch: Partial<IRPhotoAppendixPage['items'][number]>
+  ) => {
+    if (!activeFormIR) return;
+    const pages = (activeFormIR.photoAppendixPages || []).map((p) =>
+      p.id === pageId
+        ? { ...p, items: p.items.map((it) => (it.id === itemId ? { ...it, ...patch } : it)) }
+        : p
+    );
+    saveTargetFormIr({ ...activeFormIR, photoAppendixPages: pages, updatedAt: new Date().toISOString() });
   };
 
   const handleRemovePhotoAppendixPage = (pageId: string) => {
@@ -750,6 +782,7 @@ export const IRManagementView: React.FC<IRManagementViewProps> = ({
     const pages = [...(activeFormIR.photoAppendixPages || [])];
     const pIdx = pages.findIndex((p) => p.id === pageId);
     if (pIdx < 0) return;
+    const maxSlots = pages[pIdx].photosPerPage || 4;
     const items = [...pages[pIdx].items];
     const newItem = {
       id: `ir-ph-${Date.now()}-${slotIndex}`,
@@ -758,7 +791,7 @@ export const IRManagementView: React.FC<IRManagementViewProps> = ({
     };
     if (slotIndex < items.length) items[slotIndex] = { ...items[slotIndex], url };
     else items.push(newItem);
-    pages[pIdx] = { ...pages[pIdx], items: items.slice(0, 4) };
+    pages[pIdx] = { ...pages[pIdx], items: items.slice(0, maxSlots) };
     saveTargetFormIr({ ...activeFormIR, photoAppendixPages: pages, updatedAt: new Date().toISOString() });
   };
 
@@ -768,13 +801,14 @@ export const IRManagementView: React.FC<IRManagementViewProps> = ({
     const pages = [...(activeFormIR.photoAppendixPages || [])];
     const pIdx = pages.findIndex((p) => p.id === pageId);
     if (pIdx < 0) return;
+    const maxSlots = pages[pIdx].photosPerPage || 4;
     const items = [...pages[pIdx].items];
-    if (slotIndex < items.length) {
+    if (slotIndex >= 0 && slotIndex < items.length) {
       items[slotIndex] = { ...items[slotIndex], url, caption: items[slotIndex].caption || caption };
     } else {
-      items.push({ id: `ir-ph-${Date.now()}`, url, caption });
+      items.push({ id: `ir-ph-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, url, caption });
     }
-    pages[pIdx] = { ...pages[pIdx], items: items.slice(0, 4) };
+    pages[pIdx] = { ...pages[pIdx], items: items.slice(0, maxSlots) };
     saveTargetFormIr({ ...activeFormIR, photoAppendixPages: pages, updatedAt: new Date().toISOString() });
     setGalleryPickerTarget(null);
   };
@@ -799,224 +833,239 @@ export const IRManagementView: React.FC<IRManagementViewProps> = ({
   const leftRevisionObj = selectedIR?.revisions.find((r) => r.revisionNumber === compareLeftRev) || selectedIR?.revisions[0];
   const rightRevisionObj = selectedIR?.revisions.find((r) => r.revisionNumber === compareRightRev) || selectedIR?.revisions[selectedIR.revisions.length - 1];
 
-  const subNavItems: { id: IRSubTab; ar: string; en: string; count?: number }[] = [
-    { id: 'dashboard', ar: 'لوحة مؤشرات IR', en: 'IR Dashboard' },
-    { id: 'official_forms', ar: 'طلب فحص جديد / النموذج الرسمي (IR & CIR)', en: 'New IR / Official Form (IR & CIR)' },
-    { id: 'register', ar: 'سجل طلبات الفحص', en: 'IR Register', count: irMasters.length },
-    { id: 'pending', ar: 'طلبات قيد الفحص', en: 'Pending IRs', count: pendingQueue.length },
-    { id: 'revisions', ar: 'تاريخ المراجعات والمقارنة', en: 'Revisions History' },
-    { id: 'reports', ar: 'التقارير والطباعة', en: 'IR Reports' },
-    { id: 'templates', ar: 'القوالب والإعدادات', en: 'Templates & Settings' },
+  const subNavItems: { id: IRSubTab; ar: string; en: string; count?: number; icon?: React.ReactNode }[] = [
+    { id: 'workbench', ar: 'منصة المتابعة واللوحة', en: 'IR Workspace', count: irMasters.length, icon: <LayoutList className="w-3.5 h-3.5" /> },
+    { id: 'official_forms', ar: 'النماذج الرسمية A4', en: 'Official A4 Forms', icon: <FileCheck className="w-3.5 h-3.5" /> },
+    { id: 'revisions_reports', ar: 'المراجعات والتقارير', en: 'Revisions & Reports', icon: <History className="w-3.5 h-3.5" /> },
+    { id: 'documents', ar: 'مراقبة المستندات', en: 'Documents', icon: <FileText className="w-3.5 h-3.5" /> },
+    { id: 'templates', ar: 'القوالب والإعدادات', en: 'Templates', icon: <LayoutTemplate className="w-3.5 h-3.5" /> },
   ];
 
   return (
-    <div className="space-y-4 text-slate-800" dir={isAr ? 'rtl' : 'ltr'}>
-      {/* 1. Top Header & Sub-Navigation */}
-      <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm space-y-3 no-print">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            {onBack && (
+    <div className="flex-1 flex flex-col min-h-0 text-slate-900 dark:text-slate-100" dir={isAr ? 'rtl' : 'ltr'}>
+      <WorkspaceSubBar
+        onBack={onBack}
+        language={language}
+        tabs={subNavItems.map((t) => ({
+          id: t.id,
+          label: isAr ? t.ar : t.en,
+          count: t.count,
+          icon: t.icon,
+        }))}
+        activeTabId={subTab}
+        onSelectTab={(id) => {
+          const next = id as IRSubTab;
+          if (next !== 'official_forms') setDraftIr(null);
+          setSubTab(next);
+        }}
+        secondaryRow={
+          subTab === 'workbench' ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 w-full">
+              <div className="inline-flex items-center bg-white dark:bg-slate-900 p-1 rounded-lg border border-slate-200 dark:border-slate-700 text-xs">
+                {(
+                  [
+                    { id: 'detail', ar: 'عرض تفصيلي', en: 'Detail Workbench' },
+                    { id: 'kanban', ar: 'لوحة Kanban', en: 'Kanban Board' },
+                    { id: 'register', ar: 'السجل الكامل', en: 'Register Table' },
+                    { id: 'pending', ar: `المعلق (${pendingQueue.length})`, en: `Pending (${pendingQueue.length})` },
+                  ] as { id: IRWorkbenchMode; ar: string; en: string }[]
+                ).map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => setWorkbenchMode(m.id)}
+                    className={`h-7 px-3 rounded-md font-medium whitespace-nowrap transition-colors ${
+                      workbenchMode === m.id
+                        ? 'bg-blue-600 text-white font-semibold'
+                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                    }`}
+                  >
+                    {isAr ? m.ar : m.en}
+                  </button>
+                ))}
+              </div>
+              <span className="text-xs text-slate-500 dark:text-slate-400 font-code tabular-nums">
+                {isAr ? `${filteredMasters.length} من أصل ${irMasters.length} طلب فحص` : `${filteredMasters.length} of ${irMasters.length} IRs`}
+              </span>
+            </div>
+          ) : subTab === 'revisions_reports' ? (
+            <div className="inline-flex items-center bg-white dark:bg-slate-900 p-1 rounded-lg border border-slate-200 dark:border-slate-700 text-xs">
               <button
-                onClick={onBack}
-                className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs flex items-center gap-1.5 border border-slate-200"
+                type="button"
+                onClick={() => setRevReportMode('revisions')}
+                className={`h-7 px-3 rounded-md font-medium transition-colors ${
+                  revReportMode === 'revisions' ? 'bg-blue-600 text-white font-semibold' : 'text-slate-600 dark:text-slate-400'
+                }`}
               >
-                {isAr ? <ArrowRight className="w-3.5 h-3.5" /> : <ArrowLeft className="w-3.5 h-3.5" />}
-                <span>{isAr ? 'رجوع' : 'Back'}</span>
+                {isAr ? 'سجل المراجعات والمقارنة' : 'Revisions & Diff'}
               </button>
-            )}
-            <div className="w-9 h-9 rounded-xl bg-indigo-50 border border-indigo-200 flex items-center justify-center text-indigo-700">
-              <FileCheck className="w-5 h-5" />
+              <button
+                type="button"
+                onClick={() => setRevReportMode('reports')}
+                className={`h-7 px-3 rounded-md font-medium transition-colors ${
+                  revReportMode === 'reports' ? 'bg-blue-600 text-white font-semibold' : 'text-slate-600 dark:text-slate-400'
+                }`}
+              >
+                {isAr ? 'التقارير المجمعة' : 'Summary Reports'}
+              </button>
             </div>
-            <div>
-              <h2 className="text-lg font-black text-slate-900">
-                {isAr ? 'نظام إدارة طلبات الفحص الهندسية (IR)' : 'Inspection Request Management (IR)'}
-              </h2>
-              <p className="text-xs text-slate-500">
-                {isAr
-                  ? 'إنشاء وطباعة وتصدير طلبات الفحص على النموذج الرسمي المعتمد مع سجل المراجعات المتكامل'
-                  : 'Create, print & export Official IR & CIR Forms with full revision history & reports'}
-              </p>
-            </div>
-          </div>
-
+          ) : undefined
+        }
+        endControls={
           <div className="flex items-center gap-2">
+            <div className="relative" ref={headerExportRef}>
+              <button
+                type="button"
+                onClick={() => setShowHeaderExportMenu(p => { if (!p) broadcastCloseOtherDropdowns('ir-header-export'); return !p; })}
+                className="h-8 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/80 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-medium text-xs flex items-center gap-1.5 transition-colors"
+              >
+                <Download className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
+                <span>{isAr ? 'تصدير' : 'Export'}</span>
+                <ChevronDown className="w-3.5 h-3.5 opacity-70" />
+              </button>
+              {showHeaderExportMenu && (
+                <div
+                  className="absolute end-0 top-full mt-1.5 w-56 bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-slate-700 rounded-xl shadow-[var(--shadow-pop)] p-1.5 z-50 text-xs space-y-0.5"
+                  onClick={e => e.stopPropagation()}
+                >
+                  <button
+                    type="button"
+                    onClick={() => { setShowHeaderExportMenu(false); exportIRRegisterXlsx(irMasters, disciplines, project, language); }}
+                    className="w-full text-start px-2.5 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2 font-medium text-emerald-700 dark:text-emerald-400"
+                  >
+                    <FileSpreadsheet className="w-3.5 h-3.5" />
+                    <span>{isAr ? 'سجل الـ IR الكامل (.xlsx)' : 'Full IR Register (.xlsx)'}</span>
+                  </button>
+                  {selectedIR && (
+                    <button
+                      type="button"
+                      onClick={() => { setShowHeaderExportMenu(false); exportIRFormToDocx(selectedIR, disciplines, resultMeanings, language, { includeCIR: true, includePhotoAppendix: true }); }}
+                      className="w-full text-start px-2.5 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2 font-medium text-blue-700 dark:text-blue-400"
+                    >
+                      <FileText className="w-3.5 h-3.5" />
+                      <span>{isAr ? 'نموذج الطلب Word (.docx)' : 'Selected IR Word (.docx)'}</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowHeaderExportMenu(false);
+                      const el = document.getElementById('ir-active-workspace-surface');
+                      if (el) printIsolatedElement(el, { title: isAr ? 'تقرير طلبات الفحص' : 'IR Register' });
+                    }}
+                    className="w-full text-start px-2.5 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2 font-medium text-slate-700 dark:text-slate-200"
+                  >
+                    <Printer className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
+                    <span>{isAr ? 'طباعة / PDF' : 'Print / PDF'}</span>
+                  </button>
+                </div>
+              )}
+            </div>
+
+            <input
+              ref={wordImportInputRef}
+              type="file"
+              accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+              onChange={handleImportWordIRFile}
+              className="hidden"
+            />
             <button
-              onClick={() => exportIRRegisterXlsx(irMasters, disciplines, project, language)}
-              className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center gap-1.5 shadow-xs"
+              type="button"
+              disabled={isImportingWord}
+              onClick={() => wordImportInputRef.current?.click()}
+              className="h-8 px-3 rounded-lg border border-emerald-300 dark:border-emerald-700/70 bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 font-semibold text-xs flex items-center gap-1.5 transition-colors disabled:opacity-50 whitespace-nowrap"
+              title={isAr ? 'استيراد طلب فحص IR من ملف Word (.docx) وتعبئة القسم تلقائياً' : 'Import IR from Word (.docx)'}
             >
-              <Download className="w-3.5 h-3.5" />
-              <span>{isAr ? 'تصدير إكسل (.xlsx)' : 'Export Excel (.xlsx)'}</span>
+              <Upload className={`w-3.5 h-3.5 ${isImportingWord ? 'animate-bounce' : ''}`} />
+              <span>{isImportingWord ? (isAr ? 'جاري الاستيراد...' : 'Importing...') : (isAr ? 'استيراد Word (IR)' : 'Import Word IR')}</span>
             </button>
+
             <button
               onClick={handleStartNewOfficialDraft}
-              className="px-3.5 py-1.5 rounded-lg bg-[#b47728] hover:bg-[#996521] text-white font-bold text-xs flex items-center gap-1.5 shadow-xs"
+              className="btn-press h-8 px-3.5 rounded-md gem-accent-bg text-white font-semibold text-xs flex items-center gap-1.5 transition-colors whitespace-nowrap"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>{isAr ? 'طلب فحص جديد' : 'New IR'}</span>
             </button>
           </div>
-        </div>
+        }
+      />
 
-        {/* Sub-Tabs */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pt-2 border-t border-slate-100">
-          {subNavItems.map((tab) => (
-            <button
-              key={tab.id}
-              onClick={() => {
-                if (tab.id !== 'official_forms') setDraftIr(null);
-                setSubTab(tab.id);
-              }}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap flex items-center gap-1.5 transition-colors ${
-                subTab === tab.id
-                  ? 'bg-[#0f2237] text-white shadow-xs'
-                  : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-              }`}
-            >
-              <span>{isAr ? tab.ar : tab.en}</span>
-              {tab.count !== undefined && (
-                <span
-                  className={`px-1.5 py-0.2 rounded text-[10px] font-mono ${
-                    subTab === tab.id ? 'bg-amber-500 text-slate-950' : 'bg-white text-slate-700 border border-slate-200'
-                  }`}
-                >
-                  {tab.count}
-                </span>
-              )}
-            </button>
-          ))}
-        </div>
-      </div>
-
+      <div id="ir-active-workspace-surface" className="flex-1 flex flex-col min-h-0 bg-[var(--background)]">
       {/* =================================================================== */}
-      {/* TAB 1: IR DASHBOARD                                                 */}
+      {/* TAB 1: MASTER-DETAIL INSPECTION WORKBENCH + ALIGNED 4-CARD KPI ROW  */}
       {/* =================================================================== */}
-      {subTab === 'dashboard' && (
-        <div className="space-y-4">
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-xs">
-              <span className="text-xs font-bold text-slate-500 block">
-                {isAr ? 'إجمالي طلبات الفحص (IRs)' : 'Total Master IRs'}
-              </span>
-              <div className="text-3xl font-black text-slate-900 mt-1 tabular-nums">{stats.total}</div>
-              <span className="text-[11px] text-slate-400 mt-1 block">
-                {isAr ? `إجمالي المراجعات المسجلة: ${stats.totalRevisionsLogged}` : `${stats.totalRevisionsLogged} total revisions tracked`}
-              </span>
-            </div>
+      {subTab === 'workbench' && workbenchMode === 'detail' && (
+        <div className="flex-1 flex flex-col min-h-0">
+          {/* Balanced 4-Card KPI Row */}
+          <IrKpiSummaryRow
+            stats={stats}
+            isAr={isAr}
+            onOpenPendingQueue={() => setWorkbenchMode('pending')}
+          />
 
-            <div className="bg-white border border-amber-200 rounded-xl p-4 shadow-xs">
-              <span className="text-xs font-bold text-amber-700 flex items-center gap-1.5">
-                <Clock className="w-3.5 h-3.5" />
-                <span>{isAr ? 'قيد الفحص / الانتظار' : 'Pending Review'}</span>
-              </span>
-              <div className="text-3xl font-black text-amber-700 mt-1 tabular-nums">{stats.pending}</div>
-              <button
-                onClick={() => setSubTab('pending')}
-                className="text-[11px] font-bold text-amber-800 hover:underline mt-1"
-              >
-                {isAr ? 'فتح قائمة الانتظار ←' : 'Open Pending Queue →'}
-              </button>
-            </div>
-
-            <div className="bg-white border border-emerald-200 rounded-xl p-4 shadow-xs">
-              <span className="text-xs font-bold text-emerald-700 flex items-center gap-1.5">
-                <CheckCircle2 className="w-3.5 h-3.5" />
-                <span>{isAr ? 'طلبات معتمدة (A + B)' : 'Approved (A & B)'}</span>
-              </span>
-              <div className="text-3xl font-black text-emerald-700 mt-1 tabular-nums">{stats.approved}</div>
-              <span className="text-[11px] text-emerald-600 mt-1 block">
-                {isAr ? `A بدون ملاحظات: ${stats.byCode.A} | B بملاحظات: ${stats.byCode.B}` : `Code A: ${stats.byCode.A} | Code B: ${stats.byCode.B}`}
-              </span>
-            </div>
-
-            <div className="bg-white border border-rose-200 rounded-xl p-4 shadow-xs">
-              <span className="text-xs font-bold text-rose-700 flex items-center gap-1.5">
-                <XCircle className="w-3.5 h-3.5" />
-                <span>{isAr ? 'إعادة تقديم / مرفوض (C + D)' : 'Revise / Rejected (C & D)'}</span>
-              </span>
-              <div className="text-3xl font-black text-rose-700 mt-1 tabular-nums">{stats.rejectedOrRevise}</div>
-              <span className="text-[11px] text-rose-600 mt-1 block">
-                {isAr ? `كود C: ${stats.byCode.C} | كود D: ${stats.byCode.D}` : `Code C: ${stats.byCode.C} | Code D: ${stats.byCode.D}`}
-              </span>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            {/* Result Code Breakdown */}
-            <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-xs space-y-3">
-              <h3 className="font-bold text-sm text-slate-900 border-b pb-2">
-                {isAr ? 'توزيع طلبات الفحص حسب الكود الهندسي (لكل IR رئيسي)' : 'Distribution by Engineering Result Code'}
-              </h3>
-              <div className="space-y-2.5 text-xs">
-                {resultMeanings.map((def) => {
-                  const cnt = stats.byCode[def.code];
-                  const pct = stats.total ? Math.round((cnt / stats.total) * 100) : 0;
-                  return (
-                    <div key={def.code} className="space-y-1">
-                      <div className="flex items-center justify-between font-semibold">
-                        <div className="flex items-center gap-2">
-                          <span
-                            className="w-6 h-6 rounded flex items-center justify-center text-white font-mono font-bold text-xs"
-                            style={{ backgroundColor: def.color }}
-                          >
-                            {def.code}
-                          </span>
-                          <span>{isAr ? def.labelAr : def.labelEn}</span>
-                        </div>
-                        <span className="font-mono font-bold text-slate-700">
-                          {cnt} ({pct}%)
-                        </span>
-                      </div>
-                      <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
-                        <div className="h-full rounded-full" style={{ width: `${pct}%`, backgroundColor: def.color }} />
-                      </div>
-                    </div>
-                  );
-                })}
+          {/* Master-Detail Split Workbench */}
+          <div className="mx-4 sm:mx-6 mb-5 flex-1 flex flex-col lg:flex-row min-h-0 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0F1623] overflow-hidden">
+            {/* Left Queue (Master List) */}
+            <div className="w-full lg:w-[370px] xl:w-[400px] border-b lg:border-b-0 lg:border-e border-slate-200 dark:border-slate-800 flex flex-col max-h-[420px] lg:max-h-[calc(100vh-165px)] shrink-0">
+              <div className="p-3 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-[#0B0F17] space-y-2">
+                <div className="relative">
+                  <Search className="w-3.5 h-3.5 text-slate-400 absolute top-1/2 -translate-y-1/2 start-2.5" />
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder={isAr ? 'بحث في طلبات الفحص IR...' : 'Search IRs...'}
+                    className="w-full h-7 ps-8 pe-3 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-medium text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-blue-500"
+                  />
+                </div>
+                <div className="flex items-center gap-1.5 text-[11px]">
+                  <select
+                    value={discFilter}
+                    onChange={(e) => setDiscFilter(e.target.value)}
+                    className="flex-1 h-7 px-2 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 font-medium"
+                  >
+                    <option value="all">{isAr ? 'كل التخصصات' : 'All Disciplines'}</option>
+                    {disciplines.map((d) => <option key={d.id} value={d.id}>{isAr ? d.nameAr : d.nameEn}</option>)}
+                  </select>
+                  <select
+                    value={resultFilter}
+                    onChange={(e) => setResultFilter(e.target.value)}
+                    className="flex-1 h-7 px-2 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 font-medium"
+                  >
+                    <option value="all">{isAr ? 'كل النتائج' : 'All Codes'}</option>
+                    <option value="Pending">Pending</option>
+                    {resultMeanings.map((m) => <option key={m.code} value={m.code}>{m.code} — {isAr ? m.labelAr : m.labelEn}</option>)}
+                  </select>
+                </div>
               </div>
-            </div>
 
-            {/* Recent IR Activity */}
-            <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-xs space-y-3">
-              <div className="flex items-center justify-between border-b pb-2">
-                <h3 className="font-bold text-sm text-slate-900">
-                  {isAr ? 'أحدث طلبات الفحص في السجل' : 'Latest Inspection Requests'}
-                </h3>
-                <button
-                  onClick={() => setSubTab('register')}
-                  className="text-xs font-bold text-amber-700 hover:underline"
-                >
-                  {isAr ? 'عرض السجل الكامل' : 'View All'}
-                </button>
-              </div>
-              <div className="space-y-2">
-                {irMasters.slice(0, 6).map((ir) => {
+              <div className="overflow-y-auto divide-y divide-slate-200/80 dark:divide-slate-800/80 flex-1">
+                {filteredMasters.map((ir) => {
                   const disc = discMap.get(ir.disciplineId);
                   const badge = getResultBadgeInfo(ir.latestResultCode);
+                  const isActive = selectedIR?.id === ir.id;
                   return (
                     <button
                       key={ir.id}
-                      onClick={() => {
-                        setSelectedIrId(ir.id);
-                        setSubTab('revisions');
-                      }}
-                      className={`w-full p-2.5 rounded-lg border border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/40 flex items-center justify-between gap-2 text-xs transition-colors ${
+                      type="button"
+                      onClick={() => setSelectedIrId(ir.id)}
+                      className={`w-full px-4 py-3 transition-colors flex items-start justify-between gap-2 text-xs ${
                         isAr ? 'text-right' : 'text-left'
-                      }`}
+                      } ${isActive ? 'bg-blue-50/70 dark:bg-blue-950/25 border-s-2 border-s-blue-600' : 'hover:bg-slate-50 dark:hover:bg-slate-800/40'}`}
                     >
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2 font-bold text-slate-900">
-                          <span className="font-mono text-indigo-700">{ir.irReference}</span>
-                          <span className="px-1.5 py-0.2 rounded bg-slate-100 text-[10px] font-mono">
-                            Rev.{ir.currentRevisionNumber}
-                          </span>
-                          <span className="truncate">{ir.workTitle}</span>
+                      <div className="min-w-0 space-y-0.5">
+                        <div className="flex items-center gap-2">
+                          <span className="font-code font-semibold text-blue-600 dark:text-blue-400 tabular-nums">{ir.irReference}</span>
+                          <span className="text-[10px] font-code text-slate-400">Rev.{ir.currentRevisionNumber}</span>
                         </div>
-                        <div className="text-[11px] text-slate-500 mt-0.5">
+                        <div className="font-medium text-slate-900 dark:text-white line-clamp-1">{ir.workTitle}</div>
+                        <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
                           {disc ? (isAr ? disc.nameAr : disc.nameEn) : ir.disciplineId} · {ir.locationZone} · {ir.receivedDate}
                         </div>
                       </div>
                       <span
-                        className="px-2 py-0.5 rounded text-white font-bold text-[11px] shrink-0"
+                        className="px-2 py-0.5 rounded text-white font-code font-semibold text-[11px] shrink-0"
                         style={{ backgroundColor: badge.color }}
                       >
                         {ir.latestResultCode}
@@ -1026,6 +1075,238 @@ export const IRManagementView: React.FC<IRManagementViewProps> = ({
                 })}
               </div>
             </div>
+
+            {/* Right Detail Workbench */}
+            <div className="flex-1 p-5 sm:p-6 overflow-y-auto space-y-5">
+              {selectedIR ? (() => {
+                const disc = discMap.get(selectedIR.disciplineId);
+                const badge = getResultBadgeInfo(selectedIR.latestResultCode);
+                const latest = selectedIR.revisions[selectedIR.revisions.length - 1];
+                const stageIdx =
+                  selectedIR.latestResultCode === 'A' || selectedIR.latestResultCode === 'B'
+                    ? 4
+                    : selectedIR.cirSheet?.comments?.some((c) => c.trim())
+                    ? 3
+                    : latest?.notes
+                    ? 2
+                    : 1;
+                return (
+                  <>
+                    <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-4">
+                      <div>
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="font-code font-semibold text-base text-blue-600 dark:text-blue-400">{selectedIR.irReference}</span>
+                          <span className="text-xs font-code text-slate-400">Rev. {selectedIR.currentRevisionNumber}</span>
+                          <span className="px-2 py-0.5 rounded text-white font-semibold text-[11px]" style={{ backgroundColor: badge.color }}>
+                            {selectedIR.latestResultCode} — {isAr ? badge.labelAr : badge.labelEn}
+                          </span>
+                        </div>
+                        <h3 className="text-base font-semibold text-slate-900 dark:text-white mt-1.5">{selectedIR.workTitle}</h3>
+                        <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                          {disc ? (isAr ? disc.nameAr : disc.nameEn) : selectedIR.disciplineId} · {selectedIR.locationZone} · {selectedIR.drawingRef}
+                        </p>
+                      </div>
+
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <button
+                          type="button"
+                          onClick={() => handleOpenAddRevision(selectedIR)}
+                          className="h-7 px-3 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 font-medium text-xs"
+                        >
+                          {isAr ? `+ مراجعة Rev.${selectedIR.currentRevisionNumber + 1}` : `+ Rev.${selectedIR.currentRevisionNumber + 1}`}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setSubTab('official_forms')}
+                          className="h-7 px-3 rounded-md bg-blue-600 hover:bg-blue-500 text-white font-semibold text-xs flex items-center gap-1.5"
+                        >
+                          <FileCheck className="w-3.5 h-3.5" />
+                          <span>{isAr ? 'النموذج الرسمي A4' : 'Official A4 Form'}</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Clean 4-Stage Pipeline Bar */}
+                    <div className="grid grid-cols-4 border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden divide-x rtl:divide-x-reverse divide-slate-200 dark:divide-slate-800 text-[11px]">
+                      {[
+                        { num: 1, ar: 'تقديم المقاول', en: 'Submitted' },
+                        { num: 2, ar: 'الفحص الميداني', en: 'Site Check' },
+                        { num: 3, ar: 'ملاحظات CIR', en: 'CIR Sheet' },
+                        { num: 4, ar: 'الاعتماد النهائي', en: 'Decision' },
+                      ].map((st) => {
+                        const done = stageIdx >= st.num;
+                        return (
+                          <div
+                            key={st.num}
+                            className={`px-3 py-2 text-center font-medium ${
+                              done
+                                ? 'bg-emerald-50/80 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300'
+                                : 'bg-slate-50/70 dark:bg-[#0B0F17] text-slate-400'
+                            }`}
+                          >
+                            <div className="font-code text-[10px] font-semibold">{done ? '✓' : st.num}</div>
+                            <div className="truncate mt-0.5">{isAr ? st.ar : st.en}</div>
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {/* Scope & Consultant Remarks */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 text-xs pt-1">
+                      <div className="p-3.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-[#0B0F17]">
+                        <div className="font-semibold text-slate-500 dark:text-slate-400 text-[11px] mb-1.5">{isAr ? 'وصف الأعمال والفحص' : 'Inspection Scope'}</div>
+                        <p className="text-slate-800 dark:text-slate-200 whitespace-pre-line leading-relaxed">
+                          {latest?.notes || selectedIR.description || '-'}
+                        </p>
+                      </div>
+                      <div className="p-3.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-[#0B0F17]">
+                        <div className="font-semibold text-blue-600 dark:text-blue-400 text-[11px] mb-1.5">{isAr ? 'توصيات الاستشاري (CIR)' : 'Consultant Remarks'}</div>
+                        <p className="text-slate-800 dark:text-slate-200 whitespace-pre-line leading-relaxed">
+                          {latest?.reviewerComments || (selectedIR.cirSheet?.comments || []).filter(Boolean).join('\n') || '-'}
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Footer Action Bar */}
+                    <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-slate-200 dark:border-slate-800 text-xs">
+                      <div className="flex items-center gap-2">
+                        <label className="font-medium text-slate-600 dark:text-slate-400">{isAr ? 'نتيجة الفحص:' : 'Action Code:'}</label>
+                        <select
+                          value={selectedIR.latestResultCode}
+                          onChange={(e) => handleGradeLatestRevision(selectedIR, e.target.value as IRResultCode)}
+                          className="h-7 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-md px-2.5 font-medium text-xs text-slate-900 dark:text-slate-100"
+                        >
+                          <option value="Pending">{isAr ? 'Pending — قيد الفحص' : 'Pending Review'}</option>
+                          {resultMeanings.map((def) => (
+                            <option key={def.code} value={def.code}>
+                              {def.code} — {isAr ? def.labelAr : def.labelEn}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div className="relative" ref={detailExportRef}>
+                        <button
+                          type="button"
+                          onClick={() => setShowDetailExportMenu(p => { if (!p) broadcastCloseOtherDropdowns('ir-detail-export'); return !p; })}
+                          className="h-7 px-3 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 font-medium flex items-center gap-1.5"
+                        >
+                          <span>{isAr ? 'تصدير والمراجعات' : 'Export & History'}</span>
+                          <ChevronDown className="w-3.5 h-3.5 opacity-70" />
+                        </button>
+                        {showDetailExportMenu && (
+                          <div
+                            className="absolute end-0 bottom-full mb-1.5 w-52 bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-slate-700 rounded-lg shadow-xl p-1 z-50 text-xs space-y-0.5"
+                            onClick={e => e.stopPropagation()}
+                          >
+                            <button
+                              type="button"
+                              onClick={() => { setShowDetailExportMenu(false); setSubTab('revisions_reports'); setRevReportMode('revisions'); }}
+                              className="w-full text-start px-2.5 py-2 rounded-md hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2 font-medium"
+                            >
+                              <History className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                              <span>{isAr ? `سجل المراجعات (${selectedIR.revisions.length})` : `Revisions (${selectedIR.revisions.length})`}</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => { setShowDetailExportMenu(false); exportIRFormToDocx(selectedIR, disciplines, resultMeanings, language, { includeCIR: true, includePhotoAppendix: true }); }}
+                              className="w-full text-start px-2.5 py-2 rounded-md hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2 font-medium text-blue-700 dark:text-blue-400"
+                            >
+                              <FileText className="w-3.5 h-3.5" />
+                              <span>{isAr ? 'تصدير Word (.docx)' : 'Word (.docx)'}</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => { setShowDetailExportMenu(false); setPrintPreviewIr(selectedIR); }}
+                              className="w-full text-start px-2.5 py-2 rounded-md hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2 font-medium"
+                            >
+                              <Printer className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
+                              <span>{isAr ? 'معاينة A4 كاملة' : 'Full A4 Preview'}</span>
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </>
+                );
+              })() : (
+                <div className="py-12 text-center text-slate-400 font-medium text-sm">
+                  {isAr ? 'اختر طلب فحص من القائمة لعرض تفاصيله' : 'Select an IR to inspect details'}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* =================================================================== */}
+      {/* TAB 1C: KANBAN SUBMITTAL PIPELINE                                   */}
+      {/* =================================================================== */}
+      {subTab === 'workbench' && workbenchMode === 'kanban' && (
+        <div className="flex-1 p-4 sm:p-5 overflow-x-auto">
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3.5 items-start">
+            {[
+              { id: 'pending', titleAr: 'قيد المراجعة (Pending)', titleEn: 'Pending Review', dotCls: 'bg-slate-400', items: irMasters.filter((m) => m.latestResultCode === 'Pending') },
+              { id: 'A', titleAr: 'معتمد بدون ملاحظات (Code A)', titleEn: 'Approved (Code A)', dotCls: 'bg-emerald-500', items: irMasters.filter((m) => m.latestResultCode === 'A') },
+              { id: 'B', titleAr: 'معتمد بملاحظات (Code B)', titleEn: 'Approved w/ Notes (B)', dotCls: 'bg-blue-500', items: irMasters.filter((m) => m.latestResultCode === 'B') },
+              { id: 'CD', titleAr: 'إعادة تقديم / مرفوض (C & D)', titleEn: 'Revise / Rejected (C & D)', dotCls: 'bg-rose-500', items: irMasters.filter((m) => m.latestResultCode === 'C' || m.latestResultCode === 'D') },
+            ].map((col) => (
+              <div key={col.id} className="bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden flex flex-col max-h-[680px]">
+                <div className="px-3.5 py-2.5 flex items-center justify-between text-xs font-semibold border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-[#0B0F17] text-slate-900 dark:text-slate-100">
+                  <span className="flex items-center gap-2">
+                    <span className={`size-2 rounded-full ${col.dotCls}`} />
+                    <span>{isAr ? col.titleAr : col.titleEn}</span>
+                  </span>
+                  <span className="px-1.5 py-0.5 rounded bg-slate-200/80 dark:bg-slate-800 font-code text-[11px] tabular-nums">{col.items.length}</span>
+                </div>
+                <div className="p-2.5 space-y-2 overflow-y-auto flex-1">
+                  {col.items.length === 0 ? (
+                    <div className="py-8 text-center text-[11px] text-slate-400 font-medium">{isAr ? 'لا توجد طلبات' : 'Empty'}</div>
+                  ) : (
+                    col.items.map((ir) => {
+                      const disc = discMap.get(ir.disciplineId);
+                      return (
+                        <div key={ir.id} className="bg-slate-50/60 dark:bg-[#0B0F17] border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 rounded-lg p-3 space-y-2 text-xs transition-colors">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-code font-semibold text-blue-600 dark:text-blue-400 text-[11px] truncate">{ir.irReference}</span>
+                            <span className="px-1.5 py-0.5 rounded bg-slate-200/70 dark:bg-slate-800 font-code text-[10px] font-medium text-slate-600 dark:text-slate-300">Rev.{ir.currentRevisionNumber}</span>
+                          </div>
+                          <div className="font-medium text-slate-900 dark:text-white line-clamp-2">{ir.workTitle}</div>
+                          <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                            {disc ? (isAr ? disc.nameAr : disc.nameEn) : ir.disciplineId} · {ir.locationZone}
+                          </div>
+                          <div className="flex items-center justify-between gap-1 pt-2 border-t border-slate-200/70 dark:border-slate-800">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSelectedIrId(ir.id);
+                                setSubTab('official_forms');
+                              }}
+                              className="px-2 py-1 rounded bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-blue-500 text-[10px] font-semibold"
+                            >
+                              {isAr ? 'النموذج A4' : 'Form A4'}
+                            </button>
+                            <div className="flex items-center gap-1">
+                              {(['A', 'B', 'C'] as IRResultCode[]).map((c) => (
+                                <button
+                                  key={c}
+                                  type="button"
+                                  onClick={() => handleGradeLatestRevision(ir, c)}
+                                  className={`w-6 h-6 rounded font-code font-semibold text-[10px] text-white ${c === 'A' ? 'bg-emerald-600 hover:bg-emerald-500' : c === 'B' ? 'bg-blue-600 hover:bg-blue-500' : 'bg-rose-600 hover:bg-rose-500'}`}
+                                  title={`Grade ${c}`}
+                                >
+                                  {c}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+              </div>
+            ))}
           </div>
         </div>
       )}
@@ -1041,12 +1322,12 @@ export const IRManagementView: React.FC<IRManagementViewProps> = ({
         return (
           <div className="space-y-5">
             {/* Sticky Control Bar (Hidden in Print) */}
-            <div className="bg-white border border-slate-200 rounded-xl p-3.5 shadow-sm flex flex-wrap items-center justify-between gap-3 text-xs no-print">
+            <div className="bg-white dark:bg-[#0F1623] border-b border-slate-200 dark:border-slate-800 px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs no-print">
               <div className="flex flex-wrap items-center gap-2 flex-1 min-w-[260px]">
                 {isCreatingNew ? (
                   <div className="flex items-center gap-2">
-                    <span className="px-3 py-1.5 rounded-lg bg-amber-100 border border-amber-300 text-amber-950 font-black">
-                      {isAr ? '✨ وضع إنشاء طلب فحص جديد على النموذج الرسمي' : '✨ New Official IR Draft'}
+                    <span className="px-2.5 py-1 rounded-md bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300 font-semibold">
+                      {isAr ? 'مسودة طلب فحص جديد على النموذج الرسمي' : 'New Official IR Draft'}
                     </span>
                     <button
                       type="button"
@@ -1054,14 +1335,14 @@ export const IRManagementView: React.FC<IRManagementViewProps> = ({
                         setDraftIr(null);
                         setFormErrorMessage(null);
                       }}
-                      className="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold"
+                      className="px-2.5 py-1 rounded-md bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-medium"
                     >
                       {isAr ? 'العودة للطلبات المحفوظة' : 'Cancel Draft'}
                     </button>
                   </div>
                 ) : (
                   <>
-                    <label className="font-black text-slate-700 whitespace-nowrap">
+                    <label className="font-semibold text-slate-600 dark:text-slate-400 whitespace-nowrap">
                       {isAr ? 'الطلب المحدد:' : 'Active IR:'}
                     </label>
                     <select
@@ -1070,7 +1351,7 @@ export const IRManagementView: React.FC<IRManagementViewProps> = ({
                         setDraftIr(null);
                         setSelectedIrId(e.target.value);
                       }}
-                      className="flex-1 bg-slate-50 border border-slate-300 rounded-lg px-3 py-1.5 font-bold text-slate-900"
+                      className="flex-1 h-7 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-md px-2.5 font-medium text-slate-900 dark:text-white"
                     >
                       {irMasters.map((m) => (
                         <option key={m.id} value={m.id}>
@@ -1078,46 +1359,48 @@ export const IRManagementView: React.FC<IRManagementViewProps> = ({
                         </option>
                       ))}
                     </select>
-                    <button
-                      type="button"
-                      onClick={handleStartNewOfficialDraft}
-                      className="px-3 py-1.5 rounded-lg bg-[#b47728] hover:bg-[#996521] text-white font-bold flex items-center gap-1"
-                    >
-                      <Plus className="w-3.5 h-3.5" />
-                      <span>{isAr ? 'نموذج جديد فارغ' : 'Blank New IR'}</span>
-                    </button>
                   </>
                 )}
               </div>
 
-              <div className="flex flex-wrap items-center gap-2">
-                <label className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-300 font-bold cursor-pointer">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <label className="flex items-center gap-1.5 h-7 px-2.5 rounded-md bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-medium cursor-pointer text-slate-700 dark:text-slate-200">
                   <input
                     type="checkbox"
                     checked={includeCirSheetInForm}
                     onChange={(e) => setIncludeCirSheetInForm(e.target.checked)}
-                    className="accent-amber-600"
+                    className="accent-blue-600"
                   />
                   <span>{isAr ? 'تضمين صفحة الملاحظات CIR' : 'Include CIR Sheet'}</span>
                 </label>
 
                 <button
                   type="button"
-                  onClick={handleAddPhotoAppendixPage}
-                  className="px-3 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-white font-bold flex items-center gap-1.5 shadow-xs"
+                  disabled={isImportingWord}
+                  onClick={() => wordImportInputRef.current?.click()}
+                  className="h-7 px-2.5 rounded-md border border-emerald-300 dark:border-emerald-700/70 bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 text-emerald-700 dark:text-emerald-300 font-semibold flex items-center gap-1.5 disabled:opacity-50"
                 >
-                  <ImagePlus className="w-3.5 h-3.5" />
-                  <span>{isAr ? '+ إضافة صفحة صور A4 (4 صور)' : '+ Add 4-Photo A4 Page'}</span>
+                  <Upload className="w-3.5 h-3.5" />
+                  <span>{isImportingWord ? (isAr ? 'جاري الاستيراد...' : 'Importing...') : (isAr ? 'استيراد من Word (.docx)' : 'Import Word (.docx)')}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleAddPhotoAppendixPage}
+                  className="h-7 px-2.5 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-medium flex items-center gap-1.5"
+                >
+                  <ImagePlus className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                  <span>{isAr ? '+ ملحق 4 صور A4' : '+ 4-Photo A4 Sheet'}</span>
                 </button>
 
                 {isCreatingNew ? (
                   <button
                     type="button"
                     onClick={handleSaveDraftOfficialIR}
-                    className="px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-black flex items-center gap-1.5 shadow-sm"
+                    className="h-7 px-3 rounded-md bg-emerald-600 hover:bg-emerald-500 text-white font-semibold flex items-center gap-1.5"
                   >
                     <Save className="w-3.5 h-3.5" />
-                    <span>{isAr ? 'حفظ طلب الفحص الجديد بالسجل' : 'Save New IR to Register'}</span>
+                    <span>{isAr ? 'حفظ طلب الفحص الجديد' : 'Save New IR'}</span>
                   </button>
                 ) : (
                   <button
@@ -1126,7 +1409,7 @@ export const IRManagementView: React.FC<IRManagementViewProps> = ({
                       setFormSaveMessage(isAr ? 'تم حفظ تعديلات نموذج الفحص والملاحظات والصور في السجل' : 'IR Form, CIR & photo pages saved');
                       setTimeout(() => setFormSaveMessage(null), 3000);
                     }}
-                    className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold flex items-center gap-1.5 shadow-xs"
+                    className="h-7 px-3 rounded-md bg-emerald-600 hover:bg-emerald-500 text-white font-semibold flex items-center gap-1.5"
                   >
                     <Save className="w-3.5 h-3.5" />
                     <span>{isAr ? 'حفظ التعديلات' : 'Save Changes'}</span>
@@ -1141,60 +1424,71 @@ export const IRManagementView: React.FC<IRManagementViewProps> = ({
                       includePhotoAppendix: true,
                     })
                   }
-                  className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold flex items-center gap-1.5 shadow-xs"
+                  className="h-7 px-2.5 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 text-blue-600 dark:text-blue-400 font-medium flex items-center gap-1.5"
                 >
                   <FileText className="w-3.5 h-3.5" />
-                  <span>{isAr ? 'تصدير Word (.docx)' : 'Export Word (.docx)'}</span>
+                  <span>Word</span>
                 </button>
                 <button
                   type="button"
-                  onClick={() => window.print()}
-                  className="px-3.5 py-1.5 rounded-lg bg-[#0f2237] hover:bg-[#1a385c] text-white font-bold flex items-center gap-1.5 shadow-xs"
+                  onClick={() => {
+                    const el = document.getElementById('ir-forms-bundle-root');
+                    if (el) printIsolatedElement(el, { title: `IR_${activeFormIR.irReference}` });
+                  }}
+                  className="h-7 px-3 rounded-md bg-blue-600 hover:bg-blue-500 text-white font-semibold flex items-center gap-1.5"
                 >
-                  <Printer className="w-3.5 h-3.5 text-amber-400" />
-                  <span>{isAr ? 'طباعة الآن' : 'Print'}</span>
+                  <Printer className="w-3.5 h-3.5" />
+                  <span>{isAr ? 'طباعة كافة الأوراق' : 'Print All'}</span>
                 </button>
               </div>
             </div>
 
             {formErrorMessage && (
-              <div className="bg-rose-50 border border-rose-300 text-rose-900 rounded-xl px-4 py-2 text-xs font-bold flex items-center gap-2 no-print">
-                <AlertTriangle className="w-4 h-4 text-rose-600" />
+              <div className="mx-4 sm:mx-6 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-200 rounded-lg px-4 py-2 text-xs font-medium flex items-center gap-2 no-print">
+                <AlertTriangle className="w-4 h-4 text-rose-600 dark:text-rose-400" />
                 <span>{formErrorMessage}</span>
               </div>
             )}
 
             {formSaveMessage && (
-              <div className="bg-emerald-50 border border-emerald-300 text-emerald-900 rounded-xl px-4 py-2 text-xs font-bold flex items-center gap-2 no-print">
-                <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+              <div className="mx-4 sm:mx-6 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200 rounded-lg px-4 py-2 text-xs font-medium flex items-center gap-2 no-print">
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
                 <span>{formSaveMessage}</span>
               </div>
             )}
 
+            <div id="ir-forms-bundle-root" className="space-y-6 px-4 sm:px-6 pb-8">
             {/* =============================================================== */}
-            {/* SHEET 1: EXACT INSPECTION REQUEST FORM (IR) — MATCHING SCAN 2    */}
+            {/* SHEET 1: EXACT INSPECTION REQUEST FORM (IR) + INDIVIDUAL EXPORT */}
             {/* =============================================================== */}
-            <div className="bg-white border-2 border-slate-800 max-w-[820px] mx-auto shadow-lg print:shadow-none text-slate-900 text-[12px]" dir="ltr">
-              {/* Top 3 Logos Header Table */}
+            <div className="max-w-[820px] mx-auto space-y-1.5">
+              <div className="flex items-center justify-between px-1 no-print">
+                <span className="text-[11px] font-black text-slate-600 dark:text-slate-300">
+                  {isAr ? 'الورقة 1 — نموذج طلب الفحص الرسمي (Form 1: IR)' : 'Sheet 1 — Official Inspection Request (IR)'}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const el = document.getElementById('ir-sheet-1-form');
+                    if (el) printIsolatedElement(el, { title: `${activeFormIR.irReference}_Form1` });
+                  }}
+                  className="px-2.5 py-1 rounded-lg border border-[#e6e3dd] dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 text-[11px] font-bold flex items-center gap-1"
+                >
+                  <Printer className="w-3 h-3 text-amber-600" />
+                  <span>{isAr ? 'طباعة الورقة 1' : 'Print Sheet 1'}</span>
+                </button>
+              </div>
+            <div id="ir-sheet-1-form" className="bg-white border-2 border-slate-800 shadow-lg print:shadow-none text-slate-900 text-[12px]" dir="ltr">
+              {/* Top 3 Logos Header Table: GEM Left | GIS Center Only | Hill / EHAF Right */}
               <div className="grid grid-cols-3 border-b-2 border-slate-800 items-center px-4 py-2.5">
                 <div className="flex items-center justify-start">
-                  <img src="/assets/aistudio/hill_ehaf_official_logo.jpg" alt="Hill / EHAF" className="h-9 w-auto object-contain" />
-                </div>
-                <div className="flex items-center justify-center">
                   <img src="/assets/aistudio/gem_official_logo.jpg" alt="GEM" className="h-12 w-auto object-contain" />
                 </div>
-                <div className="flex items-center justify-end gap-3 font-sans">
-                  <span className="text-xl font-black tracking-tight text-slate-900">GIS</span>
-                  <div className="flex items-center gap-1.5 border-l border-slate-300 pl-2.5">
-                    <div className="leading-tight text-center">
-                      <div className="text-lg font-black italic text-slate-900">Savita</div>
-                      <div className="text-[8px] font-bold tracking-widest uppercase text-slate-700">CONSTRUCTION</div>
-                    </div>
-                    <svg className="w-7 h-7 text-slate-800 shrink-0" viewBox="0 0 36 36" fill="none">
-                      <circle cx="18" cy="18" r="16" stroke="currentColor" strokeWidth="2.2" />
-                      <path d="M12 22c3-7 9-7 12-12-2 8-4 14-12 12z" fill="currentColor" />
-                    </svg>
-                  </div>
+                <div className="flex items-center justify-center font-sans">
+                  <span className="text-2xl font-black tracking-tight text-slate-900">GIS</span>
+                </div>
+                <div className="flex items-center justify-end">
+                  <img src="/assets/aistudio/hill_ehaf_official_logo.jpg" alt="Hill / EHAF" className="h-9 w-auto object-contain" />
                 </div>
               </div>
 
@@ -1412,12 +1706,30 @@ export const IRManagementView: React.FC<IRManagementViewProps> = ({
                 </div>
               </div>
             </div>
+            </div>
 
             {/* =============================================================== */}
-            {/* SHEET 2: EXACT CONSULTANT CIR COMMENTS SHEET — MATCHING SCAN 1   */}
+            {/* SHEET 2: EXACT CONSULTANT CIR COMMENTS SHEET + INDIVIDUAL EXPORT */}
             {/* =============================================================== */}
             {includeCirSheetInForm && (
-              <div className="bg-white border border-slate-300 max-w-[820px] mx-auto p-8 shadow-lg print:shadow-none print:border-0 text-slate-900 page-break-before" dir="ltr">
+              <div className="max-w-[820px] mx-auto space-y-1.5">
+                <div className="flex items-center justify-between px-1 no-print">
+                  <span className="text-[11px] font-black text-slate-600 dark:text-slate-300">
+                    {isAr ? 'الورقة 2 — ورقة ملاحظات الاستشاري (Form 2: CIR)' : 'Sheet 2 — Consultant Comments Sheet (CIR)'}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const el = document.getElementById('ir-sheet-2-cir');
+                      if (el) printIsolatedElement(el, { title: `${activeFormIR.irReference}_CIR_Sheet` });
+                    }}
+                    className="px-2.5 py-1 rounded-lg border border-[#e6e3dd] dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 text-[11px] font-bold flex items-center gap-1"
+                  >
+                    <Printer className="w-3 h-3 text-amber-600" />
+                    <span>{isAr ? 'طباعة الورقة 2' : 'Print Sheet 2'}</span>
+                  </button>
+                </div>
+              <div id="ir-sheet-2-cir" className="bg-white border border-slate-300 p-8 shadow-lg print:shadow-none print:border-0 text-slate-900 page-break-before" dir="ltr">
                 {/* Top Logos */}
                 <div className="flex items-start justify-between mb-5">
                   <div className="space-y-1 text-sm font-bold">
@@ -1513,7 +1825,7 @@ export const IRManagementView: React.FC<IRManagementViewProps> = ({
                   <button
                     type="button"
                     onClick={() => updateSelectedIrCirSheet({ comments: [...cir.comments, ''] })}
-                    className="mt-2 px-3 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-900 font-bold text-xs flex items-center gap-1 no-print"
+                    className="mt-2 px-3 py-1 rounded-md bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-700 font-semibold text-xs flex items-center gap-1 no-print"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     <span>{isAr ? 'إضافة بند ملاحظة مرقم جديد' : 'Add Numbered Observation'}</span>
@@ -1542,133 +1854,330 @@ export const IRManagementView: React.FC<IRManagementViewProps> = ({
                   </div>
                 </div>
               </div>
+              </div>
             )}
 
             {/* =============================================================== */}
-            {/* SHEETS 3+: 4-PHOTOS-PER-A4 APPENDIX PAGES WITH CAPTIONS           */}
+            {/* SHEETS 3+: CONFIGURABLE PHOTO APPENDIX PAGES WITH PER-SHEET BAR */}
             {/* =============================================================== */}
-            {photoPages.map((page, pIdx) => (
-              <div key={page.id} className="bg-white border border-slate-300 max-w-[820px] mx-auto p-6 shadow-lg print:shadow-none print:border-0 page-break-before" dir={isAr ? 'rtl' : 'ltr'}>
-                <div className="flex items-center justify-between border-b-2 border-slate-300 pb-2.5 mb-4" dir="ltr">
-                  <img src="/assets/aistudio/gem_official_logo.jpg" alt="GEM" className="h-11 w-auto object-contain" />
-                  <div className="text-center flex-1 px-2">
-                    <input
-                      type="text"
-                      value={page.pageTitle || `${activeFormIR.irReference} — Photographic Inspection Appendix (${pIdx + 1}/${photoPages.length})`}
-                      onChange={(e) => {
-                        const pages = (activeFormIR.photoAppendixPages || []).map((p) =>
-                          p.id === page.id ? { ...p, pageTitle: e.target.value } : p
-                        );
-                        saveTargetFormIr({ ...activeFormIR, photoAppendixPages: pages });
-                      }}
-                      className="w-full text-center font-black text-sm text-[#0f2237] bg-transparent focus:outline-none"
-                    />
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <img src="/assets/aistudio/hill_ehaf_official_logo.jpg" alt="Hill / EHAF" className="h-7 w-auto object-contain" />
+            {photoPages.map((page, pIdx) => {
+              const perPage = page.photosPerPage || 4;
+              const cols = page.layoutCols || (perPage === 1 ? 1 : perPage === 3 || perPage === 6 ? 3 : 2);
+              const gridCls =
+                cols === 1 ? 'grid-cols-1' : cols === 3 ? 'grid-cols-3' : cols === 4 ? 'grid-cols-4' : 'grid-cols-2';
+              const slotIndices = Array.from({ length: perPage }, (_, idx) => idx);
+              const sheetDomId = `ir-photo-sheet-${page.id}`;
+
+              return (
+                <div key={page.id} className="max-w-[820px] mx-auto space-y-1.5">
+                  <div className="flex items-center justify-between px-1 no-print">
+                    <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                      {isAr ? `ملحق الصور #${pIdx + 1} (${page.items.length}/${perPage} صورة)` : `Photo Appendix #${pIdx + 1}`}
+                    </span>
                     <button
                       type="button"
-                      onClick={() => handleRemovePhotoAppendixPage(page.id)}
-                      className="p-1.5 rounded bg-rose-50 hover:bg-rose-100 text-rose-700 no-print"
-                      title={isAr ? 'حذف صفحة الصور' : 'Delete Page'}
+                      onClick={() => {
+                        const el = document.getElementById(sheetDomId);
+                        if (el) printIsolatedElement(el, { title: `${activeFormIR.irReference}_Photos_${pIdx + 1}` });
+                      }}
+                      className="px-2.5 py-1 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 text-[11px] font-semibold flex items-center gap-1"
                     >
-                      <Trash2 className="w-3.5 h-3.5" />
+                      <Printer className="w-3 h-3 text-blue-600" />
+                      <span>{isAr ? `طباعة الملحق #${pIdx + 1}` : `Print Appendix #${pIdx + 1}`}</span>
                     </button>
                   </div>
-                </div>
-
-                {/* 2x2 A4 Grid (4 Photos per Page) */}
-                <div className="grid grid-cols-2 gap-4">
-                  {[0, 1, 2, 3].map((slotIdx) => {
-                    const item = page.items[slotIdx];
-                    return (
-                      <div key={slotIdx} className="border border-slate-300 rounded-lg p-2.5 flex flex-col justify-between min-h-[260px] bg-slate-50/30 print:bg-white">
-                        {item ? (
-                          <>
-                            <div className="relative h-48 flex items-center justify-center overflow-hidden rounded bg-white">
-                              <img src={item.url} alt={item.caption} className="max-h-full max-w-full object-contain" />
-                              <div className="absolute top-1.5 right-1.5 flex items-center gap-1 opacity-85 hover:opacity-100 no-print">
-                                <button
-                                  type="button"
-                                  onClick={() => setGalleryPickerTarget({ pageId: page.id, slotIndex: slotIdx })}
-                                  className="px-2 py-1 rounded bg-white/95 border border-slate-300 text-[10px] font-bold shadow-xs hover:bg-amber-50"
-                                >
-                                  {isAr ? 'تبديل من المعرض' : 'Gallery'}
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => handleRemovePhotoSlot(page.id, item.id)}
-                                  className="p-1 rounded bg-rose-600 text-white shadow-xs"
-                                >
-                                  <X className="w-3 h-3" />
-                                </button>
+                <div id={sheetDomId} className="bg-white text-slate-900 border border-slate-300 p-6 shadow-lg print:shadow-none print:border-0 page-break-before" dir={isAr ? 'rtl' : 'ltr'}>
+                  <div className="flex items-center justify-between border-b-2 border-slate-300 pb-2.5 mb-4" dir="ltr">
+                    <img src="/assets/aistudio/gem_official_logo.jpg" alt="GEM" className="h-11 w-auto object-contain" />
+                    <div className="text-center flex-1 px-2">
+                      <input
+                        type="text"
+                        value={page.pageTitle || `${activeFormIR.irReference} — Photographic Inspection Appendix (${pIdx + 1}/${photoPages.length})`}
+                        onChange={(e) => handleUpdatePhotoPageConfig(page.id, { pageTitle: e.target.value })}
+                        className="w-full text-center font-bold text-sm text-[#0f2237] bg-transparent focus:outline-none"
+                      />
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <img src="/assets/aistudio/hill_ehaf_official_logo.jpg" alt="Hill / EHAF" className="h-7 w-auto object-contain" />
+                      {/* Consolidated Format Dropdown (تنسيق ▾) */}
+                      <div className="relative no-print" dir={isAr ? 'rtl' : 'ltr'}>
+                        <button
+                          type="button"
+                          onClick={() => setOpenFormatPageId(openFormatPageId === page.id ? null : page.id)}
+                          className="px-2.5 py-1 rounded-md bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-800 font-semibold text-[11px] flex items-center gap-1"
+                        >
+                          <Sliders className="w-3 h-3 text-blue-600" />
+                          <span>{isAr ? `تنسيق (${perPage}/صفحة)` : `Format (${perPage}/pg)`}</span>
+                        </button>
+                        {openFormatPageId === page.id && (
+                          <div className="absolute end-0 top-full mt-1 w-64 bg-white border border-slate-300 rounded-lg shadow-2xl p-3 z-40 space-y-2.5 text-xs text-slate-800">
+                            <div>
+                              <span className="font-semibold text-[10px] text-slate-500 block mb-1">
+                                {isAr ? 'عدد الصور بالصفحة:' : 'Photos Per Page:'}
+                              </span>
+                              <div className="grid grid-cols-6 gap-1">
+                                {([1, 2, 3, 4, 6, 8] as const).map((cnt) => (
+                                  <button
+                                    key={cnt}
+                                    type="button"
+                                    onClick={() => {
+                                      const nextCols: 1 | 2 | 3 | 4 =
+                                        cnt === 1 ? 1 : cnt === 3 || cnt === 6 ? 3 : cnt === 8 ? 4 : 2;
+                                      handleUpdatePhotoPageConfig(page.id, { photosPerPage: cnt, layoutCols: nextCols });
+                                    }}
+                                    className={`py-1 rounded font-code font-semibold border ${
+                                      perPage === cnt
+                                        ? 'bg-blue-600 text-white border-blue-600'
+                                        : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-blue-50'
+                                    }`}
+                                  >
+                                    {cnt}
+                                  </button>
+                                ))}
                               </div>
                             </div>
-                            <input
-                              type="text"
-                              value={item.caption}
-                              onChange={(e) => handleUpdatePhotoSlotCaption(page.id, item.id, e.target.value)}
-                              placeholder={isAr ? 'اكتب تعليق الصورة أسفلها...' : 'Write photo caption...'}
-                              className="mt-2 w-full text-center font-bold text-xs text-slate-900 bg-transparent border-t border-slate-200 pt-1.5 focus:outline-none"
-                            />
-                          </>
-                        ) : (
-                          <div className="h-full flex flex-col items-center justify-center gap-2 text-slate-400 text-xs py-8 no-print">
-                            <Camera className="w-7 h-7 text-slate-300" />
-                            <span>{isAr ? `صورة #${slotIdx + 1} (صفحة A4)` : `Photo Slot #${slotIdx + 1}`}</span>
-                            <div className="flex items-center gap-2">
-                              <label className="cursor-pointer px-2.5 py-1 rounded bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold text-[11px]">
-                                <span>{isAr ? 'من الجهاز' : 'Upload'}</span>
-                                <input
-                                  type="file"
-                                  accept="image/*"
-                                  onChange={(e) => {
-                                    const f = e.target.files?.[0];
-                                    if (f) handleUploadPhotoToSlot(page.id, slotIdx, f);
-                                    e.target.value = '';
-                                  }}
-                                  className="hidden"
-                                />
-                              </label>
-                              <button
-                                type="button"
-                                onClick={() => setGalleryPickerTarget({ pageId: page.id, slotIndex: slotIdx })}
-                                className="px-2.5 py-1 rounded bg-teal-600 hover:bg-teal-700 text-white font-bold text-[11px]"
-                              >
-                                {isAr ? 'من المعرض' : 'From Gallery'}
-                              </button>
+                            <div>
+                              <span className="font-semibold text-[10px] text-slate-500 block mb-1">
+                                {isAr ? 'أعمدة الشبكة:' : 'Grid Columns:'}
+                              </span>
+                              <div className="grid grid-cols-4 gap-1">
+                                {([1, 2, 3, 4] as const).map((c) => (
+                                  <button
+                                    key={c}
+                                    type="button"
+                                    onClick={() => handleUpdatePhotoPageConfig(page.id, { layoutCols: c })}
+                                    className={`py-1 rounded font-code font-semibold border ${
+                                      cols === c
+                                        ? 'bg-blue-600 text-white border-blue-600'
+                                        : 'bg-slate-50 text-slate-700 border-slate-200'
+                                    }`}
+                                  >
+                                    {c} col
+                                  </button>
+                                ))}
+                              </div>
                             </div>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setGalleryPickerTarget({ pageId: page.id, slotIndex: Math.min(page.items.length, perPage - 1) });
+                                setOpenFormatPageId(null);
+                              }}
+                              className="w-full py-1.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-white font-bold text-[11px]"
+                            >
+                              {isAr ? '+ إضافة صورة من المعرض اليومي' : '+ Add from Project Gallery'}
+                            </button>
                           </div>
                         )}
                       </div>
-                    );
-                  })}
-                </div>
-              </div>
-            ))}
+                      <button
+                        type="button"
+                        onClick={() => handleRemovePhotoAppendixPage(page.id)}
+                        className="p-1.5 rounded bg-rose-50 hover:bg-rose-100 text-rose-700 no-print"
+                        title={isAr ? 'حذف صفحة الصور' : 'Delete Page'}
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
 
-            {/* Gallery Photo Picker Modal */}
+                  {/* Dynamic Photos Grid */}
+                  <div className={`grid ${gridCls} gap-3`}>
+                    {slotIndices.map((slotIdx) => {
+                      const item = page.items[slotIdx];
+                      const alignClass =
+                        item?.align === 'left'
+                          ? 'justify-start'
+                          : item?.align === 'right'
+                          ? 'justify-end'
+                          : 'justify-center';
+                      const imgWidth = item?.align === 'full' ? 100 : item?.widthPct || 100;
+                      const boxHeight = item?.heightPx || (perPage <= 2 ? 270 : perPage >= 6 ? 145 : 195);
+
+                      return (
+                        <div key={slotIdx} className="border border-slate-300 rounded-lg p-2 flex flex-col justify-between bg-slate-50/30 print:bg-white">
+                          {item ? (
+                            <>
+                              <div
+                                className={`relative flex items-center overflow-hidden rounded bg-white ${alignClass}`}
+                                style={{ height: `${boxHeight}px` }}
+                              >
+                                {item.url?.trim() ? (
+                                  <img
+                                    src={item.url}
+                                    alt={item.caption}
+                                    style={{ width: `${imgWidth}%` }}
+                                    className={`max-h-full ${item.align === 'full' ? 'object-cover h-full' : 'object-contain'}`}
+                                  />
+                                ) : (
+                                  <span className="text-xs text-slate-400 mx-auto">-</span>
+                                )}
+                                <div className="absolute top-1.5 right-1.5 flex items-center gap-1 opacity-90 hover:opacity-100 no-print flex-wrap">
+                                  <button
+                                    type="button"
+                                    onClick={() => handleUpdatePhotoItemProps(page.id, item.id, { locked: !item.locked })}
+                                    className={`p-1 rounded border text-[10px] font-semibold shadow-xs ${
+                                      item.locked ? 'bg-blue-600 text-white border-blue-600' : 'bg-white/95 text-slate-700 border-slate-300'
+                                    }`}
+                                    title={item.locked ? (isAr ? 'فك القفل' : 'Unlock') : (isAr ? 'قفل الموضع والحجم' : 'Lock Size')}
+                                  >
+                                    <Lock className="w-3 h-3" />
+                                  </button>
+                                  {!item.locked && (
+                                    <>
+                                      <button
+                                        type="button"
+                                        onClick={() => setGalleryPickerTarget({ pageId: page.id, slotIndex: slotIdx })}
+                                        className="px-2 py-0.5 rounded bg-white/95 border border-slate-300 text-[10px] font-semibold shadow-xs hover:bg-blue-50"
+                                      >
+                                        {isAr ? 'المعرض' : 'Gallery'}
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => handleRemovePhotoSlot(page.id, item.id)}
+                                        className="p-1 rounded bg-rose-600 text-white shadow-xs"
+                                      >
+                                        <X className="w-3 h-3" />
+                                      </button>
+                                    </>
+                                  )}
+                                </div>
+                              </div>
+
+                              {/* Per-Item Formatting Controls (Hidden if locked and in print) */}
+                              {!item.locked && (
+                                <div className="flex flex-wrap items-center justify-between gap-1 mt-1.5 px-1 py-1 bg-slate-100 rounded border border-slate-200 text-[10px] no-print">
+                                  <div className="flex items-center gap-0.5">
+                                    {(['right', 'center', 'left', 'full'] as const).map((al) => (
+                                      <button
+                                        key={al}
+                                        type="button"
+                                        onClick={() => handleUpdatePhotoItemProps(page.id, item.id, { align: al })}
+                                        className={`px-1.5 py-0.5 rounded font-bold ${
+                                          (item.align || 'center') === al ? 'bg-[#0f2237] text-white' : 'bg-white text-slate-600'
+                                        }`}
+                                      >
+                                        {al === 'right' ? (isAr ? 'يمين' : 'R') : al === 'left' ? (isAr ? 'يسار' : 'L') : al === 'full' ? (isAr ? 'ملء' : 'Full') : (isAr ? 'وسط' : 'C')}
+                                      </button>
+                                    ))}
+                                  </div>
+                                  <div className="flex items-center gap-1 font-mono">
+                                    <select
+                                      value={item.widthPct || 100}
+                                      onChange={(e) => handleUpdatePhotoItemProps(page.id, item.id, { widthPct: Number(e.target.value) })}
+                                      className="bg-white border border-slate-300 rounded px-1 py-0.5 text-[10px]"
+                                      title={isAr ? 'العرض %' : 'Width %'}
+                                    >
+                                      {[50, 70, 85, 100].map((w) => (
+                                        <option key={w} value={w}>{w}%</option>
+                                      ))}
+                                    </select>
+                                    <select
+                                      value={item.heightPx || 195}
+                                      onChange={(e) => handleUpdatePhotoItemProps(page.id, item.id, { heightPx: Number(e.target.value) })}
+                                      className="bg-white border border-slate-300 rounded px-1 py-0.5 text-[10px]"
+                                      title={isAr ? 'الارتفاع px' : 'Height px'}
+                                    >
+                                      {[140, 175, 195, 240, 300].map((h) => (
+                                        <option key={h} value={h}>{h}px</option>
+                                      ))}
+                                    </select>
+                                  </div>
+                                </div>
+                              )}
+
+                              <input
+                                type="text"
+                                value={item.caption}
+                                readOnly={Boolean(item.locked)}
+                                onChange={(e) => handleUpdatePhotoSlotCaption(page.id, item.id, e.target.value)}
+                                placeholder={isAr ? 'اكتب تعليق الصورة أسفلها...' : 'Write photo caption...'}
+                                className="mt-1.5 w-full text-center font-bold text-xs text-slate-900 bg-transparent border-t border-slate-200 pt-1 focus:outline-none"
+                              />
+                            </>
+                          ) : (
+                            <div className="h-full min-h-[160px] flex flex-col items-center justify-center gap-2 text-slate-400 text-xs py-6 no-print">
+                              <Camera className="w-6 h-6 text-slate-300" />
+                              <span>{isAr ? `صورة #${slotIdx + 1}` : `Slot #${slotIdx + 1}`}</span>
+                              <div className="flex items-center gap-2">
+                                <label className="cursor-pointer px-2.5 py-1 rounded bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold text-[11px]">
+                                  <span>{isAr ? 'من الجهاز' : 'Upload'}</span>
+                                  <input
+                                    type="file"
+                                    accept="image/*"
+                                    onChange={(e) => {
+                                      const f = e.target.files?.[0];
+                                      if (f) handleUploadPhotoToSlot(page.id, slotIdx, f);
+                                      e.target.value = '';
+                                    }}
+                                    className="hidden"
+                                  />
+                                </label>
+                                <button
+                                  type="button"
+                                  onClick={() => setGalleryPickerTarget({ pageId: page.id, slotIndex: slotIdx })}
+                                  className="px-2.5 py-1 rounded bg-teal-600 hover:bg-teal-700 text-white font-bold text-[11px]"
+                                >
+                                  {isAr ? 'من المعرض' : 'Gallery'}
+                                </button>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+                </div>
+              );
+            })}
+            </div>
+
+            {/* Gallery Photo Picker Modal (Uses Clean Raw Image) */}
             {galleryPickerTarget && (
-              <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 no-print">
-                <div className="bg-white rounded-2xl border border-slate-300 w-full max-w-3xl max-h-[82vh] flex flex-col overflow-hidden shadow-2xl">
-                  <div className="px-5 py-3 border-b flex items-center justify-between bg-slate-50">
-                    <h3 className="font-black text-sm">{isAr ? 'اختر صورة من معرض المشروع اليومي' : 'Pick Photo from Project Gallery'}</h3>
-                    <button type="button" onClick={() => setGalleryPickerTarget(null)} className="p-1 rounded hover:bg-slate-200">
-                      <X className="w-5 h-5" />
+              <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 backdrop-blur-xs p-4 no-print">
+                <div className="bg-white dark:bg-[#0F1623] rounded-xl border border-slate-200 dark:border-slate-800 w-full max-w-3xl max-h-[82vh] flex flex-col overflow-hidden shadow-2xl text-slate-900 dark:text-slate-100">
+                  <div className="px-5 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50 dark:bg-[#0B0F17]">
+                    <h3 className="font-semibold text-sm">{isAr ? 'اختر صورة من معرض المشروع اليومي (نسخة نظيفة)' : 'Pick Clean Photo from Project Gallery'}</h3>
+                    <button type="button" onClick={() => setGalleryPickerTarget(null)} className="p-1 rounded hover:bg-slate-200 dark:hover:bg-slate-800">
+                      <X className="w-4 h-4" />
                     </button>
                   </div>
                   <div className="p-4 overflow-y-auto grid grid-cols-2 sm:grid-cols-3 gap-3">
-                    {dailyPhotos.map((ph) => (
-                      <button
-                        type="button"
-                        key={ph.id}
-                        onClick={() => handlePickGalleryPhotoForSlot(ph.annotatedUrl || ph.url, ph.caption || `${ph.zone} — ${ph.date}`)}
-                        className="border border-slate-200 hover:border-teal-600 rounded-xl overflow-hidden text-right bg-slate-50 flex flex-col"
-                      >
-                        <img src={ph.annotatedUrl || ph.url} alt="" className="w-full h-32 object-cover" />
-                        <div className="p-2 text-[11px] font-bold text-slate-800 truncate w-full">{ph.caption || ph.zone}</div>
-                      </button>
-                    ))}
+                    {[...dailyPhotos]
+                      .sort((a, b) => {
+                        const aIsIr = a.targetModule === 'ir' || Boolean(a.linkedIrReference) ? 1 : 0;
+                        const bIsIr = b.targetModule === 'ir' || Boolean(b.linkedIrReference) ? 1 : 0;
+                        if (aIsIr !== bIsIr) return bIsIr - aIsIr;
+                        return `${b.date} ${b.time}`.localeCompare(`${a.date} ${a.time}`);
+                      })
+                      .map((ph) => {
+                        const isIrPhoto = ph.targetModule === 'ir' || Boolean(ph.linkedIrReference);
+                        return (
+                          <button
+                            type="button"
+                            key={ph.id}
+                            onClick={() => handlePickGalleryPhotoForSlot(ph.url, ph.caption || `${ph.zone} — ${ph.date}`)}
+                            className={`border rounded-lg overflow-hidden text-start bg-slate-50 dark:bg-slate-900 flex flex-col relative transition-colors ${
+                              isIrPhoto ? 'border-blue-500 ring-1 ring-blue-400/50' : 'border-slate-200 dark:border-slate-700 hover:border-blue-500'
+                            }`}
+                          >
+                            {isIrPhoto && (
+                              <span className="absolute top-1.5 start-1.5 px-1.5 py-0.5 rounded bg-blue-600 text-white text-[9px] font-semibold">
+                                {ph.linkedIrReference ? `IR: ${ph.linkedIrReference}` : isAr ? 'من الموبايل (IR)' : 'Mobile IR'}
+                              </span>
+                            )}
+                            {ph.url?.trim() ? (
+                              <img src={ph.url} alt="" className="w-full h-32 object-cover" />
+                            ) : (
+                              <div className="w-full h-32 bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-xs text-slate-400">-</div>
+                            )}
+                            <div className="p-2 text-[11px] font-medium text-slate-800 dark:text-slate-100 truncate w-full">
+                              {ph.caption || ph.zone}
+                            </div>
+                          </button>
+                        );
+                      })}
                   </div>
                 </div>
               </div>
@@ -1680,24 +2189,24 @@ export const IRManagementView: React.FC<IRManagementViewProps> = ({
       {/* =================================================================== */}
       {/* TAB 3: IR REGISTER                                                  */}
       {/* =================================================================== */}
-      {subTab === 'register' && (
-        <div className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
-          <div className="p-4 border-b border-slate-200 flex flex-wrap items-center gap-3 text-xs bg-slate-50">
+      {subTab === 'workbench' && workbenchMode === 'register' && (
+        <div className="flex-1 bg-white dark:bg-[#0F1623] flex flex-col overflow-hidden">
+          <div className="px-4 sm:px-6 py-2.5 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center gap-2 text-xs bg-slate-50/70 dark:bg-[#0B0F17]">
             <div className="relative flex-1 min-w-[200px]">
-              <Search className="w-4 h-4 text-slate-400 absolute top-2.5 start-3" />
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute top-1/2 -translate-y-1/2 start-2.5" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder={isAr ? 'بحث بالرقم المرجعي IR أو البند أو الموقع...' : 'Search by IR reference, work, location...'}
-                className="w-full ps-9 pe-3 py-2 rounded-lg border border-slate-300 bg-white"
+                className="w-full h-7 ps-8 pe-3 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-blue-500"
               />
             </div>
 
             <select
               value={discFilter}
               onChange={(e) => setDiscFilter(e.target.value)}
-              className="px-3 py-2 rounded-lg border border-slate-300 bg-white font-semibold"
+              className="h-7 px-2.5 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 font-medium"
             >
               <option value="all">{isAr ? 'كافة التخصصات' : 'All Disciplines'}</option>
               {disciplines.map((d) => (
@@ -1710,7 +2219,7 @@ export const IRManagementView: React.FC<IRManagementViewProps> = ({
             <select
               value={resultFilter}
               onChange={(e) => setResultFilter(e.target.value)}
-              className="px-3 py-2 rounded-lg border border-slate-300 bg-white font-semibold"
+              className="h-7 px-2.5 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 font-medium"
             >
               <option value="all">{isAr ? 'كافة النتائج' : 'All Results'}</option>
               <option value="Pending">Pending</option>
@@ -1722,22 +2231,22 @@ export const IRManagementView: React.FC<IRManagementViewProps> = ({
             </select>
           </div>
 
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto flex-1">
             <table className={`w-full text-xs border-collapse ${isAr ? 'text-right' : 'text-left'}`}>
-              <thead className="bg-slate-100 text-slate-700 font-bold border-b border-slate-200">
+              <thead className="bg-slate-50 dark:bg-[#0B0F17] text-slate-600 dark:text-slate-400 text-[11px] font-semibold border-b border-slate-200 dark:border-slate-800 sticky top-0 z-10">
                 <tr>
-                  <th className="py-3 px-4">{isAr ? 'المرجع IR' : 'IR Ref'}</th>
-                  <th className="py-3 px-3">{isAr ? 'التخصص' : 'Discipline'}</th>
-                  <th className="py-3 px-3">{isAr ? 'البند / العمل' : 'Work'}</th>
-                  <th className="py-3 px-3">{isAr ? 'الموقع' : 'Location'}</th>
-                  <th className="py-3 px-3 text-center">{isAr ? 'المراجعة' : 'Revision'}</th>
-                  <th className="py-3 px-3">{isAr ? 'تاريخ الاستلام' : 'Received'}</th>
-                  <th className="py-3 px-3 text-center">{isAr ? 'النتيجة' : 'Result'}</th>
-                  <th className="py-3 px-3">{isAr ? 'الحالة' : 'Status'}</th>
-                  <th className="py-3 px-4 text-center">{isAr ? 'إجراءات' : 'Actions'}</th>
+                  <th className="py-2.5 px-4">{isAr ? 'المرجع IR' : 'IR Ref'}</th>
+                  <th className="py-2.5 px-3">{isAr ? 'التخصص' : 'Discipline'}</th>
+                  <th className="py-2.5 px-3">{isAr ? 'البند / العمل' : 'Work'}</th>
+                  <th className="py-2.5 px-3">{isAr ? 'الموقع' : 'Location'}</th>
+                  <th className="py-2.5 px-3 text-center">{isAr ? 'المراجعة' : 'Revision'}</th>
+                  <th className="py-2.5 px-3">{isAr ? 'تاريخ الاستلام' : 'Received'}</th>
+                  <th className="py-2.5 px-3 text-center">{isAr ? 'النتيجة' : 'Result'}</th>
+                  <th className="py-2.5 px-3">{isAr ? 'الحالة' : 'Status'}</th>
+                  <th className="py-2.5 px-4 text-center no-print">{isAr ? 'إجراءات' : 'Actions'}</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-slate-200 dark:divide-slate-800/80">
                 {filteredMasters.length === 0 ? (
                   <tr>
                     <td colSpan={9} className="py-10 text-center text-slate-400">
@@ -1750,49 +2259,49 @@ export const IRManagementView: React.FC<IRManagementViewProps> = ({
                     const badge = getResultBadgeInfo(ir.latestResultCode);
                     const latest = ir.revisions[ir.revisions.length - 1];
                     return (
-                      <tr key={ir.id} className="hover:bg-slate-50">
-                        <td className="py-3 px-4 font-mono font-black text-indigo-800 whitespace-nowrap">
+                      <tr key={ir.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/30 transition-colors">
+                        <td className="py-2.5 px-4 font-code font-semibold text-blue-600 dark:text-blue-400 whitespace-nowrap">
                           {ir.irReference}
                         </td>
-                        <td className="py-3 px-3 whitespace-nowrap font-semibold">
+                        <td className="py-2.5 px-3 whitespace-nowrap font-medium text-slate-700 dark:text-slate-300">
                           {disc ? (isAr ? disc.nameAr : disc.nameEn) : ir.disciplineId}
                         </td>
-                        <td className="py-3 px-3 font-bold text-slate-900">
+                        <td className="py-2.5 px-3 font-medium text-slate-900 dark:text-white">
                           <div>{ir.workTitle}</div>
                           {latest && (latest.linkedObservationIds.length > 0 || latest.linkedPhotoIds.length > 0) && (
-                            <div className="text-[10px] text-slate-500 mt-0.5">
-                              {latest.linkedObservationIds.length > 0 && `🔗 ${latest.linkedObservationIds.length} Obs `}
-                              {latest.linkedPhotoIds.length > 0 && `📷 ${latest.linkedPhotoIds.length}`}
+                            <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 font-code">
+                              {latest.linkedObservationIds.length > 0 && `${latest.linkedObservationIds.length} Obs `}
+                              {latest.linkedPhotoIds.length > 0 && `· ${latest.linkedPhotoIds.length} Photos`}
                             </div>
                           )}
                         </td>
-                        <td className="py-3 px-3 text-slate-700">{ir.locationZone}</td>
-                        <td className="py-3 px-3 text-center">
-                          <span className="px-2 py-0.5 rounded bg-slate-100 border border-slate-200 font-mono font-bold">
-                            Rev. {ir.currentRevisionNumber}
+                        <td className="py-2.5 px-3 text-slate-600 dark:text-slate-400">{ir.locationZone}</td>
+                        <td className="py-2.5 px-3 text-center">
+                          <span className="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-code font-medium text-[11px]">
+                            Rev.{ir.currentRevisionNumber}
                           </span>
                         </td>
-                        <td className="py-3 px-3 font-mono text-slate-600">{ir.receivedDate}</td>
-                        <td className="py-3 px-3 text-center">
+                        <td className="py-2.5 px-3 font-code text-slate-500 dark:text-slate-400 tabular-nums">{ir.receivedDate}</td>
+                        <td className="py-2.5 px-3 text-center">
                           <span
-                            className="inline-block min-w-[28px] px-2 py-0.5 rounded text-white font-mono font-black"
+                            className="inline-block min-w-[28px] px-2 py-0.5 rounded text-white font-code font-semibold text-[11px]"
                             style={{ backgroundColor: badge.color }}
                           >
                             {ir.latestResultCode}
                           </span>
                         </td>
-                        <td className="py-3 px-3 font-semibold" style={{ color: badge.color }}>
+                        <td className="py-2.5 px-3 font-medium" style={{ color: badge.color }}>
                           {isAr ? badge.labelAr : badge.labelEn}
                         </td>
-                        <td className="py-3 px-4">
-                          <div className="flex items-center justify-center gap-1.5">
+                        <td className="py-2.5 px-4 no-print">
+                          <div className="flex items-center justify-center gap-1">
                             <button
                               onClick={() => {
                                 setSelectedIrId(ir.id);
                                 setSubTab('official_forms');
                               }}
-                              className="px-2.5 py-1 rounded bg-teal-50 hover:bg-teal-100 text-teal-800 font-bold flex items-center gap-1"
-                              title={isAr ? 'فتح النماذج الرسمية IR & CIR + صفحات الصور' : 'Open Official Forms'}
+                              className="px-2 py-1 rounded bg-blue-50 dark:bg-blue-950/40 hover:bg-blue-100 text-blue-700 dark:text-blue-300 font-medium flex items-center gap-1"
+                              title={isAr ? 'فتح النماذج الرسمية IR & CIR' : 'Open Official Forms'}
                             >
                               <FileCheck className="w-3.5 h-3.5" />
                               <span>{isAr ? 'النموذج' : 'Form'}</span>
@@ -1800,42 +2309,65 @@ export const IRManagementView: React.FC<IRManagementViewProps> = ({
                             <button
                               onClick={() => {
                                 setSelectedIrId(ir.id);
-                                setSubTab('revisions');
+                                setSubTab('revisions_reports');
+                                setRevReportMode('revisions');
                               }}
-                              className="px-2.5 py-1 rounded bg-indigo-50 hover:bg-indigo-100 text-indigo-800 font-bold flex items-center gap-1"
-                              title={isAr ? 'فتح تاريخ المراجعات والمقارنة' : 'Revisions & Diff'}
+                              className="px-2 py-1 rounded bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-700 dark:text-slate-200 font-medium flex items-center gap-1"
+                              title={isAr ? 'تاريخ المراجعات والمقارنة' : 'Revisions & Diff'}
                             >
                               <History className="w-3.5 h-3.5" />
-                              <span>{isAr ? 'التاريخ' : 'History'}</span>
+                              <span>{isAr ? 'السجل' : 'History'}</span>
                             </button>
                             <button
                               onClick={() => handleOpenAddRevision(ir)}
-                              className="px-2 py-1 rounded bg-amber-50 hover:bg-amber-100 text-amber-800 font-bold"
+                              className="px-2 py-1 rounded bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-700 dark:text-slate-200 font-code font-semibold"
                               title={isAr ? 'إضافة مراجعة جديدة' : 'Add Revision'}
                             >
                               +Rev
                             </button>
                             <button
                               onClick={() => exportIRFormToDocx(ir, disciplines, resultMeanings, language)}
-                              className="p-1.5 rounded bg-slate-100 hover:bg-blue-50 text-blue-700"
+                              className="p-1.5 rounded hover:bg-slate-100 dark:hover:bg-slate-800 text-blue-600 dark:text-blue-400"
                               title={isAr ? 'تصدير Word (.docx)' : 'Export Word (.docx)'}
                             >
                               <FileText className="w-3.5 h-3.5" />
                             </button>
                             <button
                               onClick={() => setPrintPreviewIr(ir)}
-                              className="p-1.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700"
+                              className="p-1.5 rounded hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-400"
                               title={isAr ? 'معاينة وطباعة' : 'Print'}
                             >
                               <Printer className="w-3.5 h-3.5" />
                             </button>
-                            <button
-                              onClick={() => onDeleteIR(ir.id)}
-                              className="p-1.5 rounded bg-rose-50 hover:bg-rose-100 text-rose-700"
-                              title={isAr ? 'نقل لسلة المحذوفات' : 'Move to Recycle Bin'}
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
+                            {confirmDeleteIrId === ir.id ? (
+                              <span className="inline-flex items-center gap-1 bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 rounded px-1 py-0.5 text-[10px]">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    onDeleteIR(ir.id);
+                                    setConfirmDeleteIrId(null);
+                                  }}
+                                  className="px-1.5 py-0.5 rounded bg-rose-600 text-white font-semibold"
+                                >
+                                  {isAr ? 'حذف' : 'Del'}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmDeleteIrId(null)}
+                                  className="p-1 rounded bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 flex items-center justify-center"
+                                >
+                                  <X className="w-3 h-3" />
+                                </button>
+                              </span>
+                            ) : (
+                              <button
+                                onClick={() => setConfirmDeleteIrId(ir.id)}
+                                className="p-1.5 rounded hover:bg-rose-50 dark:hover:bg-rose-950/40 text-slate-400 hover:text-rose-600"
+                                title={isAr ? 'نقل لسلة المحذوفات' : 'Move to Recycle Bin'}
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            )}
                           </div>
                         </td>
                       </tr>
@@ -1851,10 +2383,10 @@ export const IRManagementView: React.FC<IRManagementViewProps> = ({
       {/* =================================================================== */}
       {/* TAB 4: PENDING IRS QUEUE                                            */}
       {/* =================================================================== */}
-      {subTab === 'pending' && (
-        <div className="space-y-3">
+      {subTab === 'workbench' && workbenchMode === 'pending' && (
+        <div className="flex-1 p-4 sm:p-6 space-y-2.5 overflow-y-auto">
           {pendingQueue.length === 0 ? (
-            <div className="bg-white border border-slate-200 rounded-xl p-10 text-center text-slate-500 text-sm font-bold">
+            <div className="bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-slate-800 rounded-lg p-10 text-center text-slate-400 text-sm font-medium">
               {isAr ? 'لا توجد طلبات معلقة أو مطلوبة لإعادة الفحص حالياً' : 'No pending IRs requiring immediate action'}
             </div>
           ) : (
@@ -1865,37 +2397,37 @@ export const IRManagementView: React.FC<IRManagementViewProps> = ({
               return (
                 <div
                   key={ir.id}
-                  className="bg-white border border-slate-200 rounded-xl p-4 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4 text-xs"
+                  className="bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-slate-800 rounded-lg p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4 text-xs"
                 >
                   <div className="space-y-1">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className="font-mono font-black text-indigo-800 text-sm">{ir.irReference}</span>
-                      <span className="px-2 py-0.5 rounded bg-slate-100 font-mono font-bold">
-                        Rev. {ir.currentRevisionNumber}
+                      <span className="font-code font-semibold text-blue-600 dark:text-blue-400 text-sm">{ir.irReference}</span>
+                      <span className="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 font-code font-medium text-[11px]">
+                        Rev.{ir.currentRevisionNumber}
                       </span>
                       <span
-                        className="px-2 py-0.5 rounded text-white font-bold"
+                        className="px-2 py-0.5 rounded text-white font-semibold text-[11px]"
                         style={{ backgroundColor: badge.color }}
                       >
                         {ir.latestResultCode} — {isAr ? badge.labelAr : badge.labelEn}
                       </span>
-                      <span className="text-slate-500">
+                      <span className="text-slate-500 dark:text-slate-400">
                         {disc ? (isAr ? disc.nameAr : disc.nameEn) : ir.disciplineId} · {ir.locationZone}
                       </span>
                     </div>
-                    <div className="font-bold text-slate-900 text-sm">{ir.workTitle}</div>
-                    <p className="text-slate-600">{latest?.notes || ir.description}</p>
+                    <div className="font-semibold text-slate-900 dark:text-white text-sm">{ir.workTitle}</div>
+                    <p className="text-slate-600 dark:text-slate-300">{latest?.notes || ir.description}</p>
                   </div>
 
                   <div className="flex flex-wrap items-center gap-1.5 shrink-0">
-                    <span className="text-slate-500 font-bold me-1">
+                    <span className="text-slate-500 font-medium me-1">
                       {isAr ? 'اعتماد سريع:' : 'Quick Grade:'}
                     </span>
                     {resultMeanings.map((def) => (
                       <button
                         key={def.code}
                         onClick={() => handleGradeLatestRevision(ir, def.code)}
-                        className="px-2.5 py-1.5 rounded-lg text-white font-bold shadow-2xs hover:opacity-90"
+                        className="px-2.5 py-1 rounded-md text-white font-semibold hover:opacity-90 font-code"
                         style={{ backgroundColor: def.color }}
                         title={isAr ? def.labelAr : def.labelEn}
                       >
@@ -1904,7 +2436,7 @@ export const IRManagementView: React.FC<IRManagementViewProps> = ({
                     ))}
                     <button
                       onClick={() => handleOpenAddRevision(ir)}
-                      className="px-3 py-1.5 rounded-lg bg-[#0f2237] text-white font-bold hover:bg-[#1a385c]"
+                      className="px-3 py-1 rounded-md bg-slate-900 dark:bg-blue-600 text-white font-semibold hover:opacity-90"
                     >
                       {isAr ? '+ مراجعة جديدة' : '+ New Revision'}
                     </button>
@@ -1919,12 +2451,12 @@ export const IRManagementView: React.FC<IRManagementViewProps> = ({
       {/* =================================================================== */}
       {/* TAB 5: REVISIONS HISTORY, FROZEN SNAPSHOT & SIDE-BY-SIDE DIFF       */}
       {/* =================================================================== */}
-      {subTab === 'revisions' && (
-        <div className="space-y-4">
+      {subTab === 'revisions_reports' && revReportMode === 'revisions' && (
+        <div className="flex-1 p-4 sm:p-6 space-y-4 overflow-y-auto">
           {/* IR Selector Bar */}
-          <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-xs flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div className="bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-slate-800 rounded-lg p-3 flex flex-wrap items-center justify-between gap-3 text-xs">
             <div className="flex items-center gap-2 flex-1 min-w-[240px]">
-              <label className="font-bold text-slate-700 whitespace-nowrap">
+              <label className="font-semibold text-slate-600 dark:text-slate-400 whitespace-nowrap">
                 {isAr ? 'اختر طلب الفحص:' : 'Select Master IR:'}
               </label>
               <select
@@ -1937,7 +2469,7 @@ export const IRManagementView: React.FC<IRManagementViewProps> = ({
                     setCompareRightRev(next.revisions[next.revisions.length - 1].revisionNumber);
                   }
                 }}
-                className="flex-1 bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 font-bold text-slate-900"
+                className="flex-1 h-8 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-md px-2.5 font-medium text-slate-900 dark:text-white"
               >
                 {irMasters.map((m) => (
                   <option key={m.id} value={m.id}>
@@ -1948,24 +2480,24 @@ export const IRManagementView: React.FC<IRManagementViewProps> = ({
             </div>
 
             {selectedIR && (
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1.5">
                 <button
                   onClick={() => handleOpenAddRevision(selectedIR)}
-                  className="px-3 py-2 rounded-lg bg-[#b47728] hover:bg-[#996521] text-white font-bold flex items-center gap-1.5"
+                  className="h-8 px-3 rounded-md bg-blue-600 hover:bg-blue-500 text-white font-semibold flex items-center gap-1.5"
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  <span>{isAr ? `إضافة مراجعة Rev.${selectedIR.currentRevisionNumber + 1}` : `Add Rev.${selectedIR.currentRevisionNumber + 1}`}</span>
+                  <span>{isAr ? `مراجعة Rev.${selectedIR.currentRevisionNumber + 1}` : `Add Rev.${selectedIR.currentRevisionNumber + 1}`}</span>
                 </button>
                 <button
                   onClick={() => exportIRFormToDocx(selectedIR, disciplines, resultMeanings, language)}
-                  className="px-3 py-2 rounded-lg bg-white border border-slate-300 hover:bg-slate-50 font-bold flex items-center gap-1.5"
+                  className="h-8 px-3 rounded-md bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 font-medium flex items-center gap-1.5"
                 >
-                  <FileText className="w-3.5 h-3.5 text-blue-600" />
-                  <span>Word (.docx)</span>
+                  <FileText className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                  <span>Word</span>
                 </button>
                 <button
                   onClick={() => setPrintPreviewIr(selectedIR)}
-                  className="px-3 py-2 rounded-lg bg-[#0f2237] text-white font-bold flex items-center gap-1.5"
+                  className="h-8 px-3 rounded-md bg-slate-900 dark:bg-slate-700 text-white font-medium flex items-center gap-1.5"
                 >
                   <Printer className="w-3.5 h-3.5" />
                   <span>{isAr ? 'معاينة وطباعة' : 'Print'}</span>
@@ -1977,27 +2509,27 @@ export const IRManagementView: React.FC<IRManagementViewProps> = ({
           {selectedIR && (
             <>
               {/* Master Header Summary */}
-              <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-xs grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs">
+              <div className="bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-slate-800 rounded-lg p-4 grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs">
                 <div>
                   <span className="text-slate-400 block">{isAr ? 'المرجع' : 'Reference'}</span>
-                  <span className="font-mono font-black text-indigo-800 text-sm">{selectedIR.irReference}</span>
+                  <span className="font-code font-semibold text-blue-600 dark:text-blue-400 text-sm">{selectedIR.irReference}</span>
                 </div>
                 <div>
                   <span className="text-slate-400 block">{isAr ? 'البند' : 'Work Title'}</span>
-                  <span className="font-bold text-slate-900">{selectedIR.workTitle}</span>
+                  <span className="font-semibold text-slate-900 dark:text-white">{selectedIR.workTitle}</span>
                 </div>
                 <div>
                   <span className="text-slate-400 block">{isAr ? 'الموقع' : 'Location'}</span>
-                  <span className="font-semibold text-slate-800">{selectedIR.locationZone}</span>
+                  <span className="font-medium text-slate-700 dark:text-slate-300">{selectedIR.locationZone}</span>
                 </div>
                 <div>
                   <span className="text-slate-400 block">{isAr ? 'إجمالي المراجعات' : 'Revisions Count'}</span>
-                  <span className="font-mono font-bold text-slate-900">{selectedIR.revisions.length}</span>
+                  <span className="font-code font-semibold text-slate-900 dark:text-white">{selectedIR.revisions.length}</span>
                 </div>
                 <div>
                   <span className="text-slate-400 block">{isAr ? 'النتيجة الحالية' : 'Current Result'}</span>
                   <span
-                    className="inline-block px-2 py-0.5 rounded text-white font-bold mt-0.5"
+                    className="inline-block px-2 py-0.5 rounded text-white font-semibold mt-0.5 text-[11px]"
                     style={{ backgroundColor: getResultBadgeInfo(selectedIR.latestResultCode).color }}
                   >
                     {selectedIR.latestResultCode} — {isAr ? getResultBadgeInfo(selectedIR.latestResultCode).labelAr : getResultBadgeInfo(selectedIR.latestResultCode).labelEn}
@@ -2005,73 +2537,72 @@ export const IRManagementView: React.FC<IRManagementViewProps> = ({
                 </div>
               </div>
 
-              {/* Chronological Revisions Lineage (Every revision keeps its own Result Code & Notes!) */}
-              <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-xs space-y-3 text-xs">
-                <h3 className="font-bold text-sm text-slate-900 border-b pb-2 flex items-center gap-2">
-                  <History className="w-4 h-4 text-indigo-600" />
-                  <span>{isAr ? 'السجل التاريخي الكامل لكل مراجعة (نتيجة مستقلة لكل Rev)' : 'Full Revision Timeline (Independent Preserved Outcomes)'}</span>
+              {/* Chronological Revisions Lineage */}
+              <div className="bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-slate-800 rounded-lg p-4 space-y-3 text-xs">
+                <h3 className="font-semibold text-sm text-slate-900 dark:text-white border-b border-slate-200 dark:border-slate-800 pb-2.5 flex items-center gap-2">
+                  <History className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                  <span>{isAr ? 'السجل التاريخي الكامل لكل مراجعة' : 'Full Revision Timeline'}</span>
                 </h3>
 
-                <div className="space-y-3">
+                <div className="space-y-2.5">
                   {selectedIR.revisions.map((rev) => {
                     const b = getResultBadgeInfo(rev.resultCode);
                     return (
-                      <div key={rev.id} className="p-4 rounded-xl border border-slate-200 bg-slate-50/70 space-y-2.5">
+                      <div key={rev.id} className="p-3.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-[#0B0F17] space-y-2.5">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div className="flex items-center gap-2 flex-wrap">
-                            <span className="px-2.5 py-1 rounded-lg bg-[#0f2237] text-white font-mono font-black">
-                              Rev. {rev.revisionNumber}
+                            <span className="px-2 py-0.5 rounded bg-slate-900 dark:bg-slate-800 text-white font-code font-semibold text-[11px]">
+                              Rev.{rev.revisionNumber}
                             </span>
                             <span
-                              className="px-2.5 py-1 rounded-lg text-white font-bold"
+                              className="px-2 py-0.5 rounded text-white font-semibold text-[11px]"
                               style={{ backgroundColor: b.color }}
                             >
                               {rev.resultCode} — {isAr ? b.labelAr : b.labelEn}
                             </span>
-                            <span className="text-slate-500 font-mono">
+                            <span className="text-slate-500 font-code text-[11px]">
                               {isAr ? 'استلام:' : 'Received:'} {rev.receivedDate}
                               {rev.reviewedDate ? ` · ${isAr ? 'مراجعة:' : 'Reviewed:'} ${rev.reviewedDate}` : ''}
                             </span>
-                            <span className="text-slate-600 font-semibold">{rev.inspectorName}</span>
+                            <span className="text-slate-600 dark:text-slate-300 font-medium">{rev.inspectorName}</span>
                           </div>
 
                           <div className="flex items-center gap-2">
                             {rev.issuedSnapshot ? (
                               <button
                                 onClick={() => setViewingSnapshot(rev.issuedSnapshot!)}
-                                className="px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-300 text-emerald-800 font-bold flex items-center gap-1"
+                                className="px-2.5 py-1 rounded-md bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 font-medium flex items-center gap-1"
                               >
                                 <Lock className="w-3.5 h-3.5" />
-                                <span>{isAr ? 'عرض النسخة المعتمدة المحفوظة' : 'View Frozen Issued Copy'}</span>
+                                <span>{isAr ? 'عرض النسخة المعتمدة' : 'View Frozen Copy'}</span>
                               </button>
                             ) : (
                               <button
                                 onClick={() => handleIssueFreezeSnapshot(selectedIR, rev)}
-                                className="px-2.5 py-1 rounded-lg bg-white border border-slate-300 hover:bg-amber-50 text-slate-800 font-bold flex items-center gap-1"
+                                className="px-2.5 py-1 rounded-md bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-blue-500 text-slate-700 dark:text-slate-200 font-medium flex items-center gap-1"
                               >
-                                <Lock className="w-3.5 h-3.5 text-amber-600" />
-                                <span>{isAr ? 'إصدار وحفظ نسخة المستند' : 'Issue & Freeze Snapshot'}</span>
+                                <Lock className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                                <span>{isAr ? 'إصدار وحفظ نسخة' : 'Issue & Freeze'}</span>
                               </button>
                             )}
                           </div>
                         </div>
 
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 bg-white p-3 rounded-lg border border-slate-200">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 bg-white dark:bg-[#0F1623] p-3 rounded-md border border-slate-200 dark:border-slate-800">
                           <div>
-                            <span className="font-bold text-slate-500 block text-[11px]">
+                            <span className="font-semibold text-slate-500 dark:text-slate-400 block text-[11px]">
                               {isAr ? 'ملاحظات المعاينة:' : 'Inspection Notes:'}
                             </span>
-                            <p className="text-slate-800 mt-0.5">{rev.notes || '-'}</p>
+                            <p className="text-slate-800 dark:text-slate-200 mt-0.5">{rev.notes || '-'}</p>
                           </div>
                           <div>
-                            <span className="font-bold text-slate-500 block text-[11px]">
+                            <span className="font-semibold text-slate-500 dark:text-slate-400 block text-[11px]">
                               {isAr ? 'توصيات وتعليقات الاستشاري:' : 'Consultant Comments:'}
                             </span>
-                            <p className="text-slate-800 mt-0.5">{rev.reviewerComments || '-'}</p>
+                            <p className="text-slate-800 dark:text-slate-200 mt-0.5">{rev.reviewerComments || '-'}</p>
                           </div>
                         </div>
 
-                        {/* Linked Observations & Photos (Zero Duplication Reference) */}
                         {(rev.linkedObservationIds.length > 0 || rev.linkedPhotoIds.length > 0 || rev.attachments.length > 0) && (
                           <div className="flex flex-wrap items-center gap-2 pt-1">
                             {rev.linkedObservationIds.map((obsId) => {
@@ -2082,10 +2613,10 @@ export const IRManagementView: React.FC<IRManagementViewProps> = ({
                                   key={obsId}
                                   type="button"
                                   onClick={() => onOpenObservation?.(o)}
-                                  className="px-2 py-1 rounded bg-amber-50 border border-amber-200 text-amber-900 font-bold flex items-center gap-1 hover:bg-amber-100"
+                                  className="px-2 py-1 rounded bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300 font-medium flex items-center gap-1 hover:bg-blue-100"
                                 >
                                   <Link2 className="w-3 h-3" />
-                                  <span className="font-mono">{o.serialNumber}</span>
+                                  <span className="font-code">{o.serialNumber}</span>
                                   <span>{o.title.slice(0, 24)}</span>
                                 </button>
                               );
@@ -2093,15 +2624,16 @@ export const IRManagementView: React.FC<IRManagementViewProps> = ({
                             {rev.linkedPhotoIds.map((pid) => {
                               const ph = photoMap.get(pid);
                               if (!ph) return null;
+                              const phSrc = (ph.annotatedUrl || ph.url || '').trim();
                               return (
-                                <div key={pid} className="flex items-center gap-1.5 px-2 py-1 rounded bg-white border border-slate-200">
-                                  <img src={ph.annotatedUrl || ph.url} alt="" className="w-7 h-7 rounded object-cover" />
-                                  <span className="text-[11px] text-slate-700">{ph.zone}</span>
+                                <div key={pid} className="flex items-center gap-1.5 px-2 py-1 rounded bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+                                  {phSrc ? <img src={phSrc} alt="" className="w-6 h-6 rounded object-cover" /> : null}
+                                  <span className="text-[11px] text-slate-700 dark:text-slate-300">{ph.zone}</span>
                                 </div>
                               );
                             })}
                             {rev.attachments.map((att) => (
-                              <span key={att.id} className="px-2 py-1 rounded bg-indigo-50 border border-indigo-200 text-indigo-800 flex items-center gap-1">
+                              <span key={att.id} className="px-2 py-1 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 flex items-center gap-1">
                                 <Paperclip className="w-3 h-3" />
                                 <span>{att.name}</span>
                               </span>
@@ -2116,34 +2648,34 @@ export const IRManagementView: React.FC<IRManagementViewProps> = ({
 
               {/* Side-by-Side Diff Comparator */}
               {selectedIR.revisions.length >= 2 && leftRevisionObj && rightRevisionObj && (
-                <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-xs space-y-3 text-xs">
-                  <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-2">
-                    <h3 className="font-bold text-sm text-slate-900 flex items-center gap-2">
-                      <GitCompare className="w-4 h-4 text-amber-600" />
-                      <span>{isAr ? 'مقارنة التغييرات بين نسختي المراجعة (Diff Comparator)' : 'Side-by-Side Revision Diff Comparator'}</span>
+                <div className="bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-slate-800 rounded-lg p-4 space-y-3 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-2.5">
+                    <h3 className="font-semibold text-sm text-slate-900 dark:text-white flex items-center gap-2">
+                      <GitCompare className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                      <span>{isAr ? 'مقارنة التغييرات بين نسختي المراجعة (Diff)' : 'Side-by-Side Revision Diff Comparator'}</span>
                     </h3>
 
                     <div className="flex items-center gap-2">
                       <select
                         value={leftRevisionObj.revisionNumber}
                         onChange={(e) => setCompareLeftRev(Number(e.target.value))}
-                        className="bg-slate-50 border border-slate-300 rounded px-2 py-1 font-mono font-bold"
+                        className="bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-md px-2 py-1 font-code font-medium"
                       >
                         {selectedIR.revisions.map((r) => (
                           <option key={r.id} value={r.revisionNumber}>
-                            Rev. {r.revisionNumber} ({r.resultCode})
+                            Rev.{r.revisionNumber} ({r.resultCode})
                           </option>
                         ))}
                       </select>
-                      <span className="font-bold text-slate-400">vs</span>
+                      <span className="font-semibold text-slate-400">vs</span>
                       <select
                         value={rightRevisionObj.revisionNumber}
                         onChange={(e) => setCompareRightRev(Number(e.target.value))}
-                        className="bg-slate-50 border border-slate-300 rounded px-2 py-1 font-mono font-bold"
+                        className="bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-md px-2 py-1 font-code font-medium"
                       >
                         {selectedIR.revisions.map((r) => (
                           <option key={r.id} value={r.revisionNumber}>
-                            Rev. {r.revisionNumber} ({r.resultCode})
+                            Rev.{r.revisionNumber} ({r.resultCode})
                           </option>
                         ))}
                       </select>
@@ -2152,11 +2684,11 @@ export const IRManagementView: React.FC<IRManagementViewProps> = ({
 
                   <div className="overflow-x-auto">
                     <table className={`w-full border-collapse text-xs ${isAr ? 'text-right' : 'text-left'}`}>
-                      <thead className="bg-slate-100 text-slate-700 font-bold">
+                      <thead className="bg-slate-50 dark:bg-[#0B0F17] text-slate-600 dark:text-slate-300 font-semibold">
                         <tr>
-                          <th className="p-2.5 border border-slate-200 w-36">{isAr ? 'البند المقارن' : 'Field'}</th>
-                          <th className="p-2.5 border border-slate-200">Rev. {leftRevisionObj.revisionNumber}</th>
-                          <th className="p-2.5 border border-slate-200">Rev. {rightRevisionObj.revisionNumber}</th>
+                          <th className="p-2.5 border border-slate-200 dark:border-slate-800 w-40">{isAr ? 'البند المقارن' : 'Field'}</th>
+                          <th className="p-2.5 border border-slate-200 dark:border-slate-800">Rev.{leftRevisionObj.revisionNumber}</th>
+                          <th className="p-2.5 border border-slate-200 dark:border-slate-800">Rev.{rightRevisionObj.revisionNumber}</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -2189,17 +2721,17 @@ export const IRManagementView: React.FC<IRManagementViewProps> = ({
                         ].map((row, idx) => {
                           const changed = row.a !== row.b;
                           return (
-                            <tr key={idx} className={changed ? 'bg-amber-50/70' : 'bg-white'}>
-                              <td className="p-2.5 border border-slate-200 font-bold text-slate-800">
+                            <tr key={idx} className={changed ? 'bg-blue-50/50 dark:bg-blue-950/20' : 'bg-white dark:bg-[#0F1623]'}>
+                              <td className="p-2.5 border border-slate-200 dark:border-slate-800 font-semibold text-slate-800 dark:text-slate-100">
                                 {row.label}
                                 {changed && (
-                                  <span className="ms-1.5 px-1.5 py-0.2 rounded bg-amber-200 text-amber-900 text-[9px] font-black">
+                                  <span className="ms-1.5 px-1.5 py-0.5 rounded bg-blue-100 dark:bg-blue-900/60 text-blue-700 dark:text-blue-300 text-[9px] font-semibold">
                                     {isAr ? 'تغيّر' : 'Changed'}
                                   </span>
                                 )}
                               </td>
-                              <td className="p-2.5 border border-slate-200 text-slate-700">{row.a}</td>
-                              <td className="p-2.5 border border-slate-200 font-semibold text-slate-900">{row.b}</td>
+                              <td className="p-2.5 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300">{row.a}</td>
+                              <td className="p-2.5 border border-slate-200 dark:border-slate-800 font-medium text-slate-900 dark:text-white">{row.b}</td>
                             </tr>
                           );
                         })}
@@ -2216,24 +2748,24 @@ export const IRManagementView: React.FC<IRManagementViewProps> = ({
       {/* =================================================================== */}
       {/* TAB 6: IR REPORTS & EXPORTS                                         */}
       {/* =================================================================== */}
-      {subTab === 'reports' && (() => {
+      {subTab === 'revisions_reports' && revReportMode === 'reports' && (() => {
         const filteredReportIrs = irMasters.filter((m) => {
           if (reportDiscFilter !== 'all' && m.disciplineId !== reportDiscFilter) return false;
           if (reportCodeFilter !== 'all' && m.latestResultCode !== reportCodeFilter) return false;
           return true;
         });
         return (
-          <div className="space-y-4">
-            <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-sm space-y-4 text-xs no-print">
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-3">
-                <h3 className="text-base font-black text-slate-900">
+          <div className="flex-1 p-4 sm:p-6 space-y-4 overflow-y-auto">
+            <div className="bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-slate-800 rounded-lg p-4 space-y-4 text-xs no-print">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-3">
+                <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
                   {isAr ? 'مركز تقارير وطباعة طلبات الفحص (IR & CIR)' : 'IR Reports, Print & Formal Export Center'}
                 </h3>
                 <div className="flex flex-wrap items-center gap-2">
                   <select
                     value={reportDiscFilter}
                     onChange={(e) => setReportDiscFilter(e.target.value)}
-                    className="px-3 py-1.5 rounded-lg border border-slate-300 bg-slate-50 font-bold"
+                    className="h-7 px-2.5 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 font-medium"
                   >
                     <option value="all">{isAr ? 'كل التخصصات' : 'All Disciplines'}</option>
                     {disciplines.map((d) => (
@@ -2243,7 +2775,7 @@ export const IRManagementView: React.FC<IRManagementViewProps> = ({
                   <select
                     value={reportCodeFilter}
                     onChange={(e) => setReportCodeFilter(e.target.value)}
-                    className="px-3 py-1.5 rounded-lg border border-slate-300 bg-slate-50 font-bold"
+                    className="h-7 px-2.5 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 font-medium"
                   >
                     <option value="all">{isAr ? 'كل الأكواد' : 'All Codes'}</option>
                     <option value="Pending">Pending</option>
@@ -2251,68 +2783,61 @@ export const IRManagementView: React.FC<IRManagementViewProps> = ({
                       <option key={m.code} value={m.code}>{m.code} — {isAr ? m.labelAr : m.labelEn}</option>
                     ))}
                   </select>
-                  <button
-                    onClick={() => window.print()}
-                    className="px-3.5 py-1.5 rounded-lg bg-[#0f2237] text-white font-bold flex items-center gap-1.5"
-                  >
-                    <Printer className="w-3.5 h-3.5 text-amber-400" />
-                    <span>{isAr ? 'طباعة التقرير المجمع' : 'Print Summary Report'}</span>
-                  </button>
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                 <button
                   onClick={() => exportIRRegisterXlsx(filteredReportIrs, disciplines, project, language)}
-                  className={`p-4 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 text-emerald-900 space-y-1.5 ${isAr ? 'text-right' : 'text-left'}`}
+                  className={`p-3.5 rounded-lg bg-slate-50 dark:bg-[#0B0F17] hover:border-emerald-500 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white space-y-1 transition-colors ${isAr ? 'text-right' : 'text-left'}`}
                 >
-                  <Download className="w-6 h-6 text-emerald-700" />
-                  <div className="font-black text-sm">{isAr ? 'تصدير سجل الـ IR الكامل Excel (.xlsx)' : 'Export Filtered IR Register (.xlsx)'}</div>
-                  <p className="text-emerald-800 text-[11px]">
+                  <Download className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
+                  <div className="font-semibold text-sm">{isAr ? 'سجل الـ IR الكامل (.xlsx)' : 'Filtered IR Register (.xlsx)'}</div>
+                  <p className="text-slate-500 dark:text-slate-400 text-[11px]">
                     {isAr
-                      ? 'ورقتين: ملخص الطلبات بدون تكرار المراجعات + ورقة السجل التاريخي الكامل'
+                      ? 'ورقتين: ملخص الطلبات + السجل التاريخي الكامل'
                       : '2 Sheets: Unique Master Register + Full Revision Lineage'}
                   </p>
                 </button>
 
                 <button
                   onClick={() => selectedIR && exportIRFormToDocx(selectedIR, disciplines, resultMeanings, language, { includeCIR: true, includePhotoAppendix: true })}
-                  className={`p-4 rounded-xl bg-blue-50 hover:bg-blue-100 border border-blue-300 text-blue-900 space-y-1.5 ${isAr ? 'text-right' : 'text-left'}`}
+                  className={`p-3.5 rounded-lg bg-slate-50 dark:bg-[#0B0F17] hover:border-blue-500 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white space-y-1 transition-colors ${isAr ? 'text-right' : 'text-left'}`}
                 >
-                  <FileText className="w-6 h-6 text-blue-700" />
-                  <div className="font-black text-sm">
+                  <FileText className="w-5 h-5 text-blue-600 dark:text-blue-400" />
+                  <div className="font-semibold text-sm">
                     {isAr
-                      ? `تصدير الطلب الرسمي (${selectedIR?.irReference || ''}) Word (.docx)`
+                      ? `تصدير (${selectedIR?.irReference || ''}) Word`
                       : `Export ${selectedIR?.irReference || 'Selected IR'} (.docx)`}
                   </div>
-                  <p className="text-blue-800 text-[11px]">
+                  <p className="text-slate-500 dark:text-slate-400 text-[11px]">
                     {isAr
-                      ? 'يشمل نموذج IR الرسمي + ورقة ملاحظات الاستشاري CIR + ملاحق الصور 4/صفحة'
-                      : 'Includes Official IR Form + CIR Comments Sheet + 4-Photo A4 Appendix Pages'}
+                      ? 'نموذج IR الرسمي + ورقة CIR + ملاحق الصور'
+                      : 'Includes Official IR Form + CIR Sheet + Photo Appendix'}
                   </p>
                 </button>
 
                 <button
                   onClick={() => selectedIR && setPrintPreviewIr(selectedIR)}
-                  className={`p-4 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-900 space-y-1.5 ${isAr ? 'text-right' : 'text-left'}`}
+                  className={`p-3.5 rounded-lg bg-slate-50 dark:bg-[#0B0F17] hover:border-blue-500 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white space-y-1 transition-colors ${isAr ? 'text-right' : 'text-left'}`}
                 >
-                  <Printer className="w-6 h-6 text-slate-800" />
-                  <div className="font-black text-sm">{isAr ? 'معاينة وطباعة مستند IR + CIR رسمي' : 'Official IR + CIR Print Preview'}</div>
-                  <p className="text-slate-600 text-[11px]">
+                  <Printer className="w-5 h-5 text-slate-600 dark:text-slate-300" />
+                  <div className="font-semibold text-sm">{isAr ? 'معاينة وطباعة IR + CIR رسمي' : 'Official IR + CIR Print Preview'}</div>
+                  <p className="text-slate-500 dark:text-slate-400 text-[11px]">
                     {isAr
-                      ? 'معاينة مطابقة للنماذج المعتمدة بدون أزرار أو أيقونات تحكم'
-                      : 'Clean button-free preview matching official IR & CIR forms'}
+                      ? 'معاينة مطابقة للنماذج المعتمدة جاهزة للطباعة'
+                      : 'Clean button-free preview matching official forms'}
                   </p>
                 </button>
               </div>
             </div>
 
             {/* Clean Printable IR Summary Table */}
-            <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-sm print:border-0 print:shadow-none print:p-0">
+            <div id="ir-summary-printable-table" className="bg-white text-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg p-5 shadow-xs print:border-0 print:shadow-none print:p-0">
               <div className="flex items-center justify-between border-b-2 border-slate-300 pb-3 mb-4" dir="ltr">
                 <img src="/assets/aistudio/hill_ehaf_official_logo.jpg" alt="Hill / EHAF" className="h-9 w-auto object-contain" />
                 <div className="text-center">
-                  <div className="font-black text-sm text-[#0f2237]">
+                  <div className="font-bold text-sm text-slate-900">
                     {isAr ? 'تقرير ملخص طلبات فحص الأعمال الهندسية (IR Summary Report)' : 'Inspection Request Summary Report (IR Log)'}
                   </div>
                   <div className="text-[11px] text-slate-500 font-mono">
@@ -2325,7 +2850,7 @@ export const IRManagementView: React.FC<IRManagementViewProps> = ({
               <div className="overflow-x-auto">
                 <table className={`w-full text-xs border-collapse ${isAr ? 'text-right' : 'text-left'}`}>
                   <thead>
-                    <tr className="bg-[#0f2237] text-white">
+                    <tr className="bg-slate-900 text-white">
                       <th className="p-2.5 border border-slate-300">IR Reference</th>
                       <th className="p-2.5 border border-slate-300">{isAr ? 'التخصص' : 'Discipline'}</th>
                       <th className="p-2.5 border border-slate-300">{isAr ? 'البند / الموضوع' : 'Subject'}</th>
@@ -2342,13 +2867,13 @@ export const IRManagementView: React.FC<IRManagementViewProps> = ({
                       const badge = getResultBadgeInfo(m.latestResultCode);
                       return (
                         <tr key={m.id} className="even:bg-slate-50">
-                          <td className="p-2 border border-slate-300 font-mono font-bold text-indigo-800">{m.officialForm?.irNo || m.irReference}</td>
+                          <td className="p-2 border border-slate-300 font-mono font-bold text-blue-700">{m.officialForm?.irNo || m.irReference}</td>
                           <td className="p-2 border border-slate-300">{d ? (isAr ? d.nameAr : d.nameEn) : m.disciplineId}</td>
                           <td className="p-2 border border-slate-300 font-semibold">{m.officialForm?.subject || m.workTitle}</td>
                           <td className="p-2 border border-slate-300">{m.locationZone}</td>
                           <td className="p-2 border border-slate-300 text-center font-mono">Rev.{m.currentRevisionNumber}</td>
                           <td className="p-2 border border-slate-300 text-center font-mono">{m.receivedDate}</td>
-                          <td className="p-2 border border-slate-300 text-center font-mono font-black" style={{ color: badge.color }}>{m.latestResultCode}</td>
+                          <td className="p-2 border border-slate-300 text-center font-mono font-bold" style={{ color: badge.color }}>{m.latestResultCode}</td>
                           <td className="p-2 border border-slate-300 font-semibold">{isAr ? badge.labelAr : badge.labelEn}</td>
                         </tr>
                       );
@@ -2362,175 +2887,68 @@ export const IRManagementView: React.FC<IRManagementViewProps> = ({
       })()}
 
       {/* =================================================================== */}
+      {/* TAB 6: DOCUMENT CONTROL REGISTER (SHOP DRAWINGS / SUBMITTALS / RFI) */}
+      {/* =================================================================== */}
+      {subTab === 'documents' && (
+        <DocumentsView
+          disciplines={disciplines}
+          observations={observations}
+          irMasters={irMasters}
+          zones={Array.from(new Set(observations.map((o) => o.locationZone).filter(Boolean)))}
+          language={language}
+        />
+      )}
+
+      {/* =================================================================== */}
       {/* TAB 7: TEMPLATES & SETTINGS                                         */}
       {/* =================================================================== */}
       {subTab === 'templates' && activeTemplate && (
-        <div className="space-y-4 text-xs">
-          <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-sm space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-3">
-              <div className="flex items-center gap-2">
-                <LayoutTemplate className="w-5 h-5 text-indigo-600" />
-                <div>
-                  <h3 className="text-sm font-black text-slate-900">
-                    {isAr ? 'إدارة قوالب وترويسة نموذج طلب الفحص (IR Template)' : 'IR Form Template & Official Letterhead Designer'}
-                  </h3>
-                  <p className="text-slate-500 text-[11px]">
-                    {isAr ? 'تستخدم الترويسة الرسمية المعتمدة بشكل افتراضي ويمكنك تخصيصها أو رفع خلفية نموذج خاص لاحقاً' : 'Uses official GEM/Hill/EHAF letterhead by default; customizable anytime'}
-                  </p>
-                </div>
-              </div>
-              <button
-                onClick={onNavigateToSettings}
-                className="px-3 py-1.5 rounded-lg bg-indigo-50 border border-indigo-200 text-indigo-900 font-bold flex items-center gap-1.5 hover:bg-indigo-100"
-              >
-                <Sliders className="w-3.5 h-3.5" />
-                <span>{isAr ? 'تعديل معاني أكواد A/B/C/D في الإعدادات' : 'Edit A/B/C/D Result Meanings'}</span>
-              </button>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">{isAr ? 'اسم القالب:' : 'Template Name:'}</label>
-                <input
-                  type="text"
-                  value={activeTemplate.name}
-                  onChange={(e) => handleUpdateActiveTemplate({ name: e.target.value })}
-                  className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 font-semibold"
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">{isAr ? 'العنوان بالعربية:' : 'Header Title (AR):'}</label>
-                  <input
-                    type="text"
-                    value={activeTemplate.headerTitleAr}
-                    onChange={(e) => handleUpdateActiveTemplate({ headerTitleAr: e.target.value })}
-                    className="w-full bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-2"
-                  />
-                </div>
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">{isAr ? 'العنوان بالإنجليزية:' : 'Header Title (EN):'}</label>
-                  <input
-                    type="text"
-                    value={activeTemplate.headerTitleEn}
-                    onChange={(e) => handleUpdateActiveTemplate({ headerTitleEn: e.target.value })}
-                    className="w-full bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-2 font-mono text-[11px]"
-                    dir="ltr"
-                  />
-                </div>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-3 pt-1">
-              <label className="cursor-pointer px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-300 font-bold text-slate-800">
-                <span>{isAr ? 'رفع صورة خلفية/ترويسة مخصصة لاحقاً' : 'Upload Custom Form Background'}</span>
-                <input type="file" accept="image/*" onChange={handleUploadTemplateBackground} className="hidden" />
-              </label>
-              {activeTemplate.customBackgroundUrl && (
-                <button
-                  type="button"
-                  onClick={() => handleUpdateActiveTemplate({ customBackgroundUrl: undefined })}
-                  className="px-2.5 py-1.5 rounded-lg bg-rose-50 text-rose-700 font-bold border border-rose-200"
-                >
-                  {isAr ? 'إزالة الخلفية المخصصة واستعادة الافتراضي' : 'Remove Custom Background'}
-                </button>
-              )}
-              <label className="flex items-center gap-2 font-semibold cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={activeTemplate.showBorders}
-                  onChange={(e) => handleUpdateActiveTemplate({ showBorders: e.target.checked })}
-                  className="accent-amber-600"
-                />
-                <span>{isAr ? 'إظهار حدود الجدول عند الطباعة' : 'Show Table Borders'}</span>
-              </label>
-            </div>
-
-            {/* Field Ordering & Visibility */}
-            <div className="space-y-2 pt-2 border-t border-slate-100">
-              <div className="font-bold text-slate-800">{isAr ? 'ترتيب وإظهار حقول نموذج طلب الفحص:' : 'IR Form Field Ordering & Visibility:'}</div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                {[...activeTemplate.fields]
-                  .sort((a, b) => a.order - b.order)
-                  .map((field) => (
-                    <div
-                      key={field.id}
-                      className="flex items-center justify-between gap-2 p-2.5 rounded-lg bg-slate-50 border border-slate-200"
-                    >
-                      <label className="flex items-center gap-2 cursor-pointer font-semibold">
-                        <input
-                          type="checkbox"
-                          checked={field.visible}
-                          onChange={(e) => {
-                            const updated = activeTemplate.fields.map((f) =>
-                              f.id === field.id ? { ...f, visible: e.target.checked } : f
-                            );
-                            handleUpdateActiveTemplate({ fields: updated });
-                          }}
-                          className="accent-amber-600"
-                        />
-                        <span>{isAr ? field.labelAr : field.labelEn}</span>
-                      </label>
-                      <div className="flex items-center gap-1">
-                        <button
-                          type="button"
-                          onClick={() => handleMoveTemplateField(field.id, -1)}
-                          className="p-1 rounded bg-white border border-slate-200 hover:bg-slate-100"
-                        >
-                          <ArrowUp className="w-3 h-3" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleMoveTemplateField(field.id, 1)}
-                          className="p-1 rounded bg-white border border-slate-200 hover:bg-slate-100"
-                        >
-                          <ArrowDown className="w-3 h-3" />
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-              </div>
-            </div>
-          </div>
-        </div>
+        <IrTemplateEditorSection
+          activeTemplate={activeTemplate}
+          isAr={isAr}
+          onUpdateActiveTemplate={handleUpdateActiveTemplate}
+          onUploadTemplateBackground={handleUploadTemplateBackground}
+          onMoveTemplateField={handleMoveTemplateField}
+          onNavigateToSettings={onNavigateToSettings}
+        />
       )}
 
       {/* =================================================================== */}
       {/* ADD NEW REVISION MODAL                                              */}
       {/* =================================================================== */}
       {isAddRevOpen && selectedIR && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4 no-print">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4 no-print">
           <form
             onSubmit={handleSaveNewRevision}
-            className="bg-white border border-slate-300 rounded-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto p-6 space-y-4 text-xs shadow-2xl"
+            className="bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-slate-100 rounded-xl w-full max-w-2xl max-h-[90vh] overflow-y-auto p-5 space-y-4 text-xs shadow-2xl"
           >
-            <div className="flex items-center justify-between border-b pb-3">
-              <h3 className="text-base font-black text-slate-900">
+            <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
+              <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
                 {isAr
-                  ? `إضافة مراجعة جديدة للطلب ${selectedIR.irReference} (Rev. ${selectedIR.currentRevisionNumber + 1})`
-                  : `Add New Revision for ${selectedIR.irReference} (Rev. ${selectedIR.currentRevisionNumber + 1})`}
+                  ? `إضافة مراجعة جديدة للطلب ${selectedIR.irReference} (Rev.${selectedIR.currentRevisionNumber + 1})`
+                  : `Add New Revision for ${selectedIR.irReference} (Rev.${selectedIR.currentRevisionNumber + 1})`}
               </h3>
-              <button type="button" onClick={() => setIsAddRevOpen(false)} className="p-1 rounded-lg hover:bg-slate-100">
-                <X className="w-5 h-5" />
+              <button type="button" onClick={() => setIsAddRevOpen(false)} className="p-1 rounded-md hover:bg-slate-100 dark:hover:bg-slate-800">
+                <X className="w-4 h-4" />
               </button>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block font-bold mb-1">{isAr ? 'تاريخ التقديم / الاستلام:' : 'Submission Date:'}</label>
+                <label className="block font-medium text-slate-600 dark:text-slate-400 mb-1">{isAr ? 'تاريخ التقديم / الاستلام' : 'Submission Date'}</label>
                 <input
                   type="date"
                   value={revDate}
                   onChange={(e) => setRevDate(e.target.value)}
-                  className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 font-mono"
+                  className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-md px-3 py-1.5 font-code"
                 />
               </div>
               <div>
-                <label className="block font-bold mb-1">{isAr ? 'نتيجة المراجعة الجديدة:' : 'Revision Result:'}</label>
+                <label className="block font-medium text-slate-600 dark:text-slate-400 mb-1">{isAr ? 'نتيجة المراجعة الجديدة' : 'Revision Result'}</label>
                 <select
                   value={revResultCode}
                   onChange={(e) => setRevResultCode(e.target.value as IRResultCode)}
-                  className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 font-bold"
+                  className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-md px-3 py-1.5 font-medium"
                 >
                   <option value="Pending">{isAr ? 'قيد المراجعة (Pending)' : 'Pending Review'}</option>
                   {resultMeanings.map((m) => (
@@ -2543,29 +2961,29 @@ export const IRManagementView: React.FC<IRManagementViewProps> = ({
             </div>
 
             <div>
-              <label className="block font-bold mb-1">{isAr ? 'التغييرات والأعمال المنفذة في هذه المراجعة:' : 'Inspection Notes / Changes:'}</label>
+              <label className="block font-medium text-slate-600 dark:text-slate-400 mb-1">{isAr ? 'التغييرات والأعمال المنفذة في هذه المراجعة' : 'Inspection Notes / Changes'}</label>
               <textarea
                 rows={3}
                 value={revNotes}
                 onChange={(e) => setRevNotes(e.target.value)}
                 required
                 placeholder={isAr ? 'اشرح ما تم تلافيه أو تعديله في هذه النسخة...' : 'Describe rectifications made...'}
-                className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2"
+                className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-md px-3 py-2"
               />
             </div>
 
             <div>
-              <label className="block font-bold mb-1">{isAr ? 'تعليقات وتوصيات المراجعة:' : 'Reviewer Comments:'}</label>
+              <label className="block font-medium text-slate-600 dark:text-slate-400 mb-1">{isAr ? 'تعليقات وتوصيات المراجعة' : 'Reviewer Comments'}</label>
               <textarea
                 rows={2}
                 value={revComments}
                 onChange={(e) => setRevComments(e.target.value)}
-                className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2"
+                className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-md px-3 py-2"
               />
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t">
-              <label className="cursor-pointer px-3 py-1.5 rounded-lg bg-slate-100 border border-slate-300 font-bold flex items-center gap-1.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
+              <label className="cursor-pointer px-3 py-1.5 rounded-md bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-medium flex items-center gap-1.5">
                 <Paperclip className="w-3.5 h-3.5" />
                 <span>{isAr ? `إرفاق ملفات (${revAttachments.length})` : `Attachments (${revAttachments.length})`}</span>
                 <input
@@ -2577,10 +2995,10 @@ export const IRManagementView: React.FC<IRManagementViewProps> = ({
               </label>
 
               <div className="flex items-center gap-2">
-                <button type="button" onClick={() => setIsAddRevOpen(false)} className="px-4 py-2 rounded-lg bg-slate-100 font-bold">
+                <button type="button" onClick={() => setIsAddRevOpen(false)} className="px-3.5 py-1.5 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 font-medium">
                   {isAr ? 'إلغاء' : 'Cancel'}
                 </button>
-                <button type="submit" className="px-5 py-2 rounded-lg bg-[#0f2237] text-white font-bold">
+                <button type="submit" className="px-4 py-1.5 rounded-md bg-blue-600 hover:bg-blue-500 text-white font-semibold">
                   {isAr ? 'حفظ المراجعة الجديدة' : 'Save Revision'}
                 </button>
               </div>
@@ -2593,33 +3011,36 @@ export const IRManagementView: React.FC<IRManagementViewProps> = ({
       {/* FROZEN ISSUED SNAPSHOT VIEWER MODAL                                 */}
       {/* =================================================================== */}
       {viewingSnapshot && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 backdrop-blur-xs p-4">
-          <div className="bg-white border border-slate-300 rounded-2xl w-full max-w-3xl max-h-[92vh] flex flex-col overflow-hidden shadow-2xl">
-            <div className="px-5 py-3 bg-emerald-50 border-b border-emerald-200 flex items-center justify-between no-print">
-              <div className="flex items-center gap-2 text-emerald-900 font-black text-xs">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 backdrop-blur-xs p-4">
+          <div className="bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-slate-800 rounded-xl w-full max-w-3xl max-h-[92vh] flex flex-col overflow-hidden shadow-2xl">
+            <div className="px-5 py-3 bg-emerald-50 dark:bg-emerald-950/30 border-b border-emerald-200 dark:border-emerald-900 flex items-center justify-between no-print">
+              <div className="flex items-center gap-2 text-emerald-800 dark:text-emerald-300 font-semibold text-xs">
                 <Lock className="w-4 h-4" />
                 <span>
                   {isAr
-                    ? `نسخة مستند محفوظة تاريخياً — ${viewingSnapshot.irReference} (Rev. ${viewingSnapshot.revisionNumber})`
-                    : `Frozen Issued Record — ${viewingSnapshot.irReference} (Rev. ${viewingSnapshot.revisionNumber})`}
+                    ? `نسخة مستند محفوظة تاريخياً — ${viewingSnapshot.irReference} (Rev.${viewingSnapshot.revisionNumber})`
+                    : `Frozen Issued Record — ${viewingSnapshot.irReference} (Rev.${viewingSnapshot.revisionNumber})`}
                 </span>
               </div>
               <div className="flex items-center gap-2">
                 <button
-                  onClick={() => window.print()}
-                  className="px-3 py-1.5 rounded-lg bg-[#0f2237] text-white font-bold text-xs flex items-center gap-1"
+                  onClick={() => {
+                    const el = document.getElementById('ir-frozen-snapshot-sheet');
+                    if (el) printIsolatedElement(el, { title: `IR_Snapshot_${viewingSnapshot.irReference}` });
+                  }}
+                  className="h-7 px-3 rounded-md bg-blue-600 hover:bg-blue-500 text-white font-semibold text-xs flex items-center gap-1"
                 >
                   <Printer className="w-3.5 h-3.5" />
-                  <span>{isAr ? 'طباعة النسخة المحفوظة' : 'Print Frozen Copy'}</span>
+                  <span>{isAr ? 'طباعة النسخة' : 'Print Frozen Copy'}</span>
                 </button>
-                <button onClick={() => setViewingSnapshot(null)} className="p-1 rounded-lg hover:bg-emerald-100">
-                  <X className="w-5 h-5" />
+                <button onClick={() => setViewingSnapshot(null)} className="p-1 rounded-md hover:bg-emerald-100 dark:hover:bg-emerald-900">
+                  <X className="w-4 h-4" />
                 </button>
               </div>
             </div>
 
-            <div className="p-6 overflow-y-auto bg-white">
-              <div dangerouslySetInnerHTML={{ __html: viewingSnapshot.frozenHtml }} />
+            <div id="ir-frozen-snapshot-sheet" className="p-6 overflow-y-auto bg-white text-slate-900">
+              <div dangerouslySetInnerHTML={{ __html: sanitizeReportHtml(viewingSnapshot.frozenHtml) }} />
             </div>
           </div>
         </div>
@@ -2633,30 +3054,29 @@ export const IRManagementView: React.FC<IRManagementViewProps> = ({
         const cir = printPreviewIr.cirSheet;
         const photoPages = printPreviewIr.photoAppendixPages || [];
         return (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/75 p-2 sm:p-5">
-            <div className="bg-white rounded-2xl w-full max-w-6xl max-h-[95vh] flex flex-col overflow-hidden shadow-2xl">
-              <div className="px-5 py-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between no-print">
-                <div className="flex items-center gap-2 font-black text-sm text-slate-900">
-                  <Eye className="w-4 h-4 text-amber-600" />
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-2 sm:p-5">
+            <div className="bg-white dark:bg-[#0F1623] rounded-xl w-full max-w-6xl max-h-[95vh] flex flex-col overflow-hidden shadow-2xl border border-slate-200 dark:border-slate-800">
+              <div className="px-5 py-3 bg-slate-50 dark:bg-[#0B0F17] border-b border-slate-200 dark:border-slate-800 flex items-center justify-between no-print">
+                <div className="flex items-center gap-2 font-semibold text-sm text-slate-900 dark:text-white">
+                  <Eye className="w-4 h-4 text-blue-600 dark:text-blue-400" />
                   <span>{isAr ? `معاينة الطباعة الرسمية — ${form.irNo || printPreviewIr.irReference}` : `Official Print Preview — ${form.irNo || printPreviewIr.irReference}`}</span>
                 </div>
-                <button onClick={() => setPrintPreviewIr(null)} className="p-1.5 rounded-lg hover:bg-slate-200">
-                  <X className="w-5 h-5" />
+                <button onClick={() => setPrintPreviewIr(null)} className="p-1.5 rounded-md hover:bg-slate-200 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-300">
+                  <X className="w-4 h-4" />
                 </button>
               </div>
 
               <div className="flex flex-col lg:flex-row flex-1 overflow-hidden">
                 {/* Clean Paper Sheets */}
-                <div className="flex-1 bg-slate-200/80 p-4 sm:p-6 overflow-y-auto space-y-6">
+                <div id="ir-preview-modal-sheets" className="flex-1 bg-slate-100 dark:bg-[#090D16] p-4 sm:p-6 overflow-y-auto space-y-6">
                   {/* Sheet 1: Exact Official IR Form */}
                   <div className="bg-white text-slate-900 max-w-[780px] mx-auto border-2 border-slate-800 shadow-xl print:shadow-none text-[11px]" dir="ltr">
                     <div className="grid grid-cols-3 border-b-2 border-slate-800 items-center px-4 py-2">
-                      <img src="/assets/aistudio/hill_ehaf_official_logo.jpg" alt="Hill / EHAF" className="h-8 w-auto object-contain" />
-                      <img src="/assets/aistudio/gem_official_logo.jpg" alt="GEM" className="h-11 w-auto object-contain mx-auto" />
-                      <div className="flex items-center justify-end gap-2 font-black text-sm">
+                      <img src="/assets/aistudio/gem_official_logo.jpg" alt="GEM" className="h-11 w-auto object-contain" />
+                      <div className="flex items-center justify-center font-black text-lg text-slate-900">
                         <span>GIS</span>
-                        <span className="border-l border-slate-300 pl-2 italic">Savita CONSTRUCTION</span>
                       </div>
+                      <img src="/assets/aistudio/hill_ehaf_official_logo.jpg" alt="Hill / EHAF" className="h-8 w-auto object-contain ms-auto" />
                     </div>
                     <div className="border-b border-slate-800 bg-slate-100 text-center py-1 font-bold text-xs">{form.headerBannerTitle || 'Opening Ceremony Damages Repair'}</div>
                     <div className="border-b border-slate-800 bg-slate-200 text-center py-1 font-bold text-xs">{form.formTitle || 'Inspection Request Form (IR)'}</div>
@@ -2777,24 +3197,45 @@ export const IRManagementView: React.FC<IRManagementViewProps> = ({
                     </div>
                   )}
 
-                  {/* Sheets 3+: 4-Photo A4 Pages */}
-                  {printIncludePhotoPages && photoPages.map((pg, idx) => (
-                    <div key={pg.id} className="bg-white text-slate-900 max-w-[780px] mx-auto p-6 border border-slate-300 shadow-xl print:shadow-none print:border-0 page-break-before" dir={printLang === 'ar' ? 'rtl' : 'ltr'}>
-                      <div className="flex items-center justify-between border-b border-slate-300 pb-2 mb-4" dir="ltr">
-                        <img src="/assets/aistudio/gem_official_logo.jpg" alt="GEM" className="h-10 w-auto" />
-                        <div className="font-black text-xs text-center">{pg.pageTitle || `${printPreviewIr.irReference} — Photo Appendix (${idx + 1})`}</div>
-                        <img src="/assets/aistudio/hill_ehaf_official_logo.jpg" alt="Hill / EHAF" className="h-7 w-auto" />
+                  {/* Sheets 3+: Configurable Photo Appendix Pages */}
+                  {printIncludePhotoPages && photoPages.map((pg, idx) => {
+                    const pPer = pg.photosPerPage || 4;
+                    const pCols = pg.layoutCols || (pPer === 1 ? 1 : pPer === 3 || pPer === 6 ? 3 : 2);
+                    const pGridCls =
+                      pCols === 1 ? 'grid-cols-1' : pCols === 3 ? 'grid-cols-3' : pCols === 4 ? 'grid-cols-4' : 'grid-cols-2';
+                    return (
+                      <div key={pg.id} className="bg-white text-slate-900 max-w-[780px] mx-auto p-6 border border-slate-300 shadow-xl print:shadow-none print:border-0 page-break-before" dir={printLang === 'ar' ? 'rtl' : 'ltr'}>
+                        <div className="flex items-center justify-between border-b border-slate-300 pb-2 mb-4" dir="ltr">
+                          <img src="/assets/aistudio/gem_official_logo.jpg" alt="GEM" className="h-10 w-auto" />
+                          <div className="font-black text-xs text-center">{pg.pageTitle || `${printPreviewIr.irReference} — Photo Appendix (${idx + 1})`}</div>
+                          <img src="/assets/aistudio/hill_ehaf_official_logo.jpg" alt="Hill / EHAF" className="h-7 w-auto" />
+                        </div>
+                        <div className={`grid ${pGridCls} gap-3`}>
+                          {pg.items.slice(0, pPer).map((it) => (
+                            <div
+                              key={it.id}
+                              className={`border border-slate-300 rounded p-2 flex flex-col justify-between ${
+                                it.align === 'left' ? 'items-start' : it.align === 'right' ? 'items-end' : 'items-center'
+                              }`}
+                            >
+                              {it.url?.trim() ? (
+                                <img
+                                  src={it.url}
+                                  alt={it.caption}
+                                  style={{
+                                    width: it.align === 'full' ? '100%' : `${it.widthPct || 100}%`,
+                                    height: `${it.heightPx || (pPer <= 2 ? 250 : pPer >= 6 ? 130 : 185)}px`,
+                                  }}
+                                  className={it.align === 'full' ? 'object-cover' : 'object-contain'}
+                                />
+                              ) : null}
+                              <div className="mt-1.5 w-full text-center font-bold text-xs text-slate-900">{it.caption}</div>
+                            </div>
+                          ))}
+                        </div>
                       </div>
-                      <div className="grid grid-cols-2 gap-4">
-                        {pg.items.slice(0, 4).map((it) => (
-                          <div key={it.id} className="border border-slate-300 rounded p-2 text-center">
-                            <img src={it.url} alt={it.caption} className="w-full h-48 object-contain mx-auto" />
-                            <div className="mt-2 font-bold text-xs text-slate-900">{it.caption}</div>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  ))}
+                    );
+                  })}
 
                   {printIncludeRevisionsTable && (
                     <div className="bg-white text-slate-900 max-w-[780px] mx-auto p-6 border border-slate-300 shadow-xl print:shadow-none page-break-before" dir={printLang === 'ar' ? 'rtl' : 'ltr'}>
@@ -2826,10 +3267,13 @@ export const IRManagementView: React.FC<IRManagementViewProps> = ({
                 </div>
 
                 {/* Print Sidebar Options (Hidden during print) */}
-                <div className="w-full lg:w-72 bg-slate-50 border-t lg:border-t-0 lg:border-s border-slate-200 p-4 space-y-3 text-xs no-print">
+                <div className="w-full lg:w-72 bg-white dark:bg-[#0F1623] border-t lg:border-t-0 lg:border-s border-slate-200 dark:border-slate-800 p-4 space-y-3 text-xs text-slate-800 dark:text-slate-100 no-print">
                   <button
-                    onClick={() => window.print()}
-                    className="w-full py-2.5 rounded-xl bg-[#b47728] hover:bg-[#996521] text-white font-black text-sm flex items-center justify-center gap-2 shadow"
+                    onClick={() => {
+                      const el = document.getElementById('ir-preview-modal-sheets');
+                      if (el) printIsolatedElement(el, { title: `IR_${printPreviewIr.irReference}` });
+                    }}
+                    className="w-full py-2.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-semibold text-sm flex items-center justify-center gap-2"
                   >
                     <Printer className="w-4 h-4" />
                     <span>{isAr ? 'بدء الطباعة الآن' : 'Print Document'}</span>
@@ -2837,24 +3281,24 @@ export const IRManagementView: React.FC<IRManagementViewProps> = ({
 
                   <button
                     onClick={() => exportIRFormToDocx(printPreviewIr, disciplines, resultMeanings, language, { includeCIR: printIncludeCirSheet, includePhotoAppendix: printIncludePhotoPages })}
-                    className="w-full py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold flex items-center justify-center gap-2 shadow"
+                    className="w-full py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-blue-600 dark:text-blue-400 font-semibold flex items-center justify-center gap-2"
                   >
                     <FileText className="w-4 h-4" />
                     <span>{isAr ? 'تصدير Word (.docx)' : 'Export Word (.docx)'}</span>
                   </button>
 
-                  <label className="flex items-center gap-2 bg-white p-2.5 rounded-xl border border-slate-200 cursor-pointer font-semibold">
-                    <input type="checkbox" checked={printIncludeCirSheet} onChange={(e) => setPrintIncludeCirSheet(e.target.checked)} className="accent-amber-600" />
+                  <label className="flex items-center gap-2 bg-slate-50 dark:bg-[#0B0F17] p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 cursor-pointer font-medium">
+                    <input type="checkbox" checked={printIncludeCirSheet} onChange={(e) => setPrintIncludeCirSheet(e.target.checked)} className="accent-blue-600" />
                     <span>{isAr ? 'تضمين صفحة ملاحظات CIR' : 'Include CIR Comments Sheet'}</span>
                   </label>
 
-                  <label className="flex items-center gap-2 bg-white p-2.5 rounded-xl border border-slate-200 cursor-pointer font-semibold">
-                    <input type="checkbox" checked={printIncludePhotoPages} onChange={(e) => setPrintIncludePhotoPages(e.target.checked)} className="accent-amber-600" />
+                  <label className="flex items-center gap-2 bg-slate-50 dark:bg-[#0B0F17] p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 cursor-pointer font-medium">
+                    <input type="checkbox" checked={printIncludePhotoPages} onChange={(e) => setPrintIncludePhotoPages(e.target.checked)} className="accent-blue-600" />
                     <span>{isAr ? 'تضمين صفحات الصور (4/صفحة)' : 'Include Photo Appendix Pages'}</span>
                   </label>
 
-                  <label className="flex items-center gap-2 bg-white p-2.5 rounded-xl border border-slate-200 cursor-pointer font-semibold">
-                    <input type="checkbox" checked={printIncludeRevisionsTable} onChange={(e) => setPrintIncludeRevisionsTable(e.target.checked)} className="accent-amber-600" />
+                  <label className="flex items-center gap-2 bg-slate-50 dark:bg-[#0B0F17] p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 cursor-pointer font-medium">
+                    <input type="checkbox" checked={printIncludeRevisionsTable} onChange={(e) => setPrintIncludeRevisionsTable(e.target.checked)} className="accent-blue-600" />
                     <span>{isAr ? 'تضمين جدول تاريخ المراجعات' : 'Include Revisions History Table'}</span>
                   </label>
                 </div>
@@ -2863,6 +3307,7 @@ export const IRManagementView: React.FC<IRManagementViewProps> = ({
           </div>
         );
       })()}
+      </div>
     </div>
   );
 };

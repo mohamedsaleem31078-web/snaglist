@@ -51,11 +51,27 @@ If Not fso.FileExists(ps1) Then
   WScript.Quit 1
 End If
 sh.CurrentDirectory = appDir
-sh.Run "powershell.exe -NoProfile -ExecutionPolicy Bypass -File " & Chr(34) & "launcher.ps1" & Chr(34), 7, False
+sh.Run "powershell.exe -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File " & Chr(34) & ps1 & Chr(34), 0, False
 """
 
 
-# Pure ASCII 12-line backup launcher inside GEM_Construction_App/ (zero multiline caret issues)
+# Pure ASCII silent VBScript inside GEM_Construction_App/
+APP_RUN_VBS = """Option Explicit
+Dim fso, sh, appDir, ps1
+Set fso = CreateObject("Scripting.FileSystemObject")
+Set sh = CreateObject("WScript.Shell")
+appDir = fso.GetParentFolderName(WScript.ScriptFullName)
+ps1 = fso.BuildPath(appDir, "launcher.ps1")
+If Not fso.FileExists(ps1) Then
+  MsgBox "Please extract the entire ZIP archive first before opening." & vbCrLf & "(Right-click ZIP -> Extract All...)", 48, "GEM Construction Management"
+  WScript.Quit 1
+End If
+sh.CurrentDirectory = appDir
+sh.Run "powershell.exe -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File " & Chr(34) & ps1 & Chr(34), 0, False
+"""
+
+
+# Pure ASCII silent launcher inside GEM_Construction_App/ (no cmd.exe Unicode/codepage crash)
 START_BAT = r"""@echo off
 cd /d "%~dp0"
 if not exist "dist\index.html" (
@@ -66,12 +82,12 @@ if not exist "dist\index.html" (
     pause
     exit /b 1
 )
-powershell -NoProfile -ExecutionPolicy Bypass -File "launcher.ps1"
-if %ERRORLEVEL% NEQ 0 (
-    echo.
-    echo Launch failed. Press any key to close...
-    pause
+if exist "run-silent.vbs" (
+    wscript.exe //nologo "run-silent.vbs"
+    exit /b 0
 )
+start "" /B powershell.exe -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File "launcher.ps1"
+exit /b 0
 """
 
 
@@ -201,12 +217,12 @@ try {
     Start-Process $url
   }
 
-  # 2. Check if already running; replace older server automatically
+  # 2. Check if already running; replace older server automatically (including legacy builds without /__gem_app_ping)
   $pingTxt = Get-GemPingResponse 4173
   if ($pingTxt.Contains("GEM-OK:$buildStamp")) {
-    Open-GemWindow "http://127.0.0.1:4173/?v=$buildStamp"
+    Open-GemWindow "http://localhost:4173/?v=$buildStamp"
     exit 0
-  } elseif ($pingTxt.Contains('GEM-OK')) {
+  } elseif ($pingTxt.Contains('GEM-OK') -or $pingTxt.Contains('GEM Site Manager') -or $pingTxt.Contains('snaglist')) {
     try {
       $conns = Get-NetTCPConnection -LocalPort 4173 -State Listen -ErrorAction SilentlyContinue
       if ($conns) {
@@ -224,31 +240,46 @@ try {
     } catch {}
   }
 
-  # 3. Prefer Node.js (>= 16) local-server.mjs if present and healthy
+  # 3. Prefer Node.js (>= 16) local-server.mjs running silently in background
   $nodeCmd = Get-Command node -ErrorAction SilentlyContinue
   if ($nodeCmd) {
     try {
       & $nodeCmd.Source -e "process.exit(parseInt(process.versions.node)>=16?0:1)" 2>$null
       if ($LASTEXITCODE -eq 0) {
         Set-Location $rootDir
-        & $nodeCmd.Source "local-server.mjs"
-        if ($LASTEXITCODE -eq 0) { exit 0 }
+        Start-Process -FilePath $nodeCmd.Source -ArgumentList @('local-server.mjs') -WorkingDirectory $rootDir -WindowStyle Hidden
+        for ($i = 0; $i -lt 20; $i++) {
+          Start-Sleep -Milliseconds 200
+          $chk = Get-GemPingResponse 4173
+          if ($chk.Contains('GEM-OK')) { exit 0 }
+        }
       }
     } catch {}
   }
 
-  # 4. Built-in Zero-Dependency PowerShell HTTP Server fallback
+  # 4. Built-in Zero-Dependency PowerShell HTTP Server fallback (dual-stack localhost + 127.0.0.1)
   $listener = $null
   $boundPort = 0
   for ($p = 4173; $p -le 4199; $p++) {
+    $tryListener = $null
     try {
-      $tryListener = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback, $p)
+      $tryListener = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::IPv6Any, $p)
+      $tryListener.Server.DualMode = $true
       $tryListener.Start()
       $listener = $tryListener
       $boundPort = $p
       break
     } catch {
       if ($tryListener) { try { $tryListener.Stop() } catch {} }
+      try {
+        $tryListener = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback, $p)
+        $tryListener.Start()
+        $listener = $tryListener
+        $boundPort = $p
+        break
+      } catch {
+        if ($tryListener) { try { $tryListener.Stop() } catch {} }
+      }
     }
   }
 
@@ -258,7 +289,7 @@ try {
     exit 1
   }
 
-  $appUrl = "http://127.0.0.1:$boundPort/?v=$buildStamp"
+  $appUrl = "http://localhost:$boundPort/?v=$buildStamp"
   Write-Host "============================================================" -ForegroundColor Cyan
   Write-Host " GEM Construction Management System is running! ($buildStamp)" -ForegroundColor Green
   Write-Host " Local URL: $appUrl"
@@ -342,6 +373,12 @@ try {
           continue
         }
 
+        if ($urlPath.StartsWith('/api/sql/')) {
+          $sqlOff = '{"error":"SQL_BACKEND_UNAVAILABLE","offlineDesktop":true}'
+          Send-HttpResponse $stream 404 'Not Found' 'application/json; charset=utf-8' ([System.Text.Encoding]::UTF8.GetBytes($sqlOff))
+          continue
+        }
+
         if ($method -eq 'POST' -and $urlPath -eq '/api/gemini/assist') {
           $fallbackJson = '{"success":true,"fallback":true,"result":"Offline mode active: standard engineering template applied."}'
           Send-HttpResponse $stream 200 'OK' 'application/json; charset=utf-8' ([System.Text.Encoding]::UTF8.GetBytes($fallbackJson))
@@ -357,6 +394,18 @@ try {
         if ($urlPath -eq '/api/whatsapp/inbox') {
           $waJson = '{"success":true,"count":0,"items":[]}'
           Send-HttpResponse $stream 200 'OK' 'application/json; charset=utf-8' ([System.Text.Encoding]::UTF8.GetBytes($waJson))
+          continue
+        }
+
+        if ($urlPath -eq '/api/whatsapp/status') {
+          $waStatusJson = '{"success":true,"offlineDesktop":true,"webhookPath":"/api/whatsapp/webhook","verifyTokenConfigured":false,"appSecretConfigured":false,"accessTokenConfigured":false,"aiConfigured":false,"graphApiVersion":"v21.0"}'
+          Send-HttpResponse $stream 200 'OK' 'application/json; charset=utf-8' ([System.Text.Encoding]::UTF8.GetBytes($waStatusJson))
+          continue
+        }
+
+        if ($method -eq 'POST' -and $urlPath -eq '/api/gemini/search-parse') {
+          $spJson = '{"success":false,"code":"OFFLINE_DESKTOP"}'
+          Send-HttpResponse $stream 503 'Service Unavailable' 'application/json; charset=utf-8' ([System.Text.Encoding]::UTF8.GetBytes($spJson))
           continue
         }
 
@@ -403,6 +452,12 @@ try {
           $b64 = [System.Convert]::ToBase64String($rawBytes)
           $respObj = @{ name=$fname; kind=$kind; mimeType=$mime; dataUrl="data:${mime};base64,${b64}" } | ConvertTo-Json -Compress
           Send-HttpResponse $stream 200 'OK' 'application/json; charset=utf-8' ([System.Text.Encoding]::UTF8.GetBytes($respObj))
+          continue
+        }
+
+        if ($urlPath.StartsWith('/api/', [System.StringComparison]::OrdinalIgnoreCase)) {
+          $errObj = '{"ok":false,"error":"offline_desktop_mode"}'
+          Send-HttpResponse $stream 404 'Not Found' 'application/json; charset=utf-8' ([System.Text.Encoding]::UTF8.GetBytes($errObj))
           continue
         }
 
@@ -528,15 +583,82 @@ function openBrowserAppWindow(url) {
     ];
     const exe = candidates.find((p) => p && fs.existsSync(p));
     if (exe) {
-      spawn(exe, [`--app=${url}`, '--window-size=1360,860'], { detached: true, stdio: 'ignore' }).unref();
+      spawn(exe, [`--app=${url}`, '--window-size=1360,860'], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
       return;
     }
-    spawn('cmd', ['/c', 'start', '', url], { detached: true, stdio: 'ignore' }).unref();
+    spawn('cmd', ['/c', 'start', '', url], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
   } else if (process.platform === 'darwin') {
     spawn('open', [url], { detached: true, stdio: 'ignore' }).unref();
   } else {
     spawn('xdg-open', [url], { detached: true, stdio: 'ignore' }).unref();
   }
+}
+
+function cleanOfflineFormalArabic(raw) {
+  const txt = String(raw || '')
+    .replace(/(?:^|\s)(?:البند الفرعي|البند|التخصص|المنطقة|المكان|القطاع|شرح الملاحظة|الملاحظة|الوصف)\s*[:：]?\s*/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!txt) {
+    return 'لوحظ عدم مطابقة التنفيذ للمواصفات القياسية والرسومات التنفيذية المعتمدة، ويلزم تلافي الملاحظة فوراً وإعادة الفحص طبقاً لاشتراطات استشاري المشروع.';
+  }
+  if (txt.includes('المواصفات') || txt.includes('المعتمد')) return txt;
+  return `${txt} — يلزم التلافي ومطابقة التنفيذ للرسومات التنفيذية المعتمدة وإعادة الفحص.`;
+}
+
+function classifyOfflineFieldNote(text, context) {
+  const raw = String(text || '').trim();
+  const lower = raw.toLowerCase();
+  let disciplineId = 'arch';
+  let disciplineCode = 'ARC';
+  let subDiscipline = 'رخام وتريستا';
+
+  if (/(مدني|طرق|أسفلت|خرسانة|بنية|بردورة|انترلوك|civil|road|asphalt|concrete)/.test(lower)) {
+    disciplineId = 'civ';
+    disciplineCode = 'CIV';
+    subDiscipline = 'أرصفة وطرق';
+  } else if (/(ميكانيكا|سباكة|ري|حريق|تكييف|مضخ|نافور|mep|mech|plumb|hvac|pipe)/.test(lower)) {
+    disciplineId = 'mech';
+    disciplineCode = 'MEC';
+    subDiscipline = 'شبكات مياه وري';
+  } else if (/(كهرب|إنارة|كشاف|كابل|لوحة|elec|light|cable|panel)/.test(lower)) {
+    disciplineId = 'elec';
+    disciplineCode = 'ELE';
+    subDiscipline = 'إنارة خارجية';
+  } else if (/(زراع|لاندسكيب|نخيل|شجر|نجيل|land|plant|palm|tree)/.test(lower)) {
+    disciplineId = 'land';
+    disciplineCode = 'LAN';
+    subDiscipline = 'نخيل وأشجار';
+  } else if (/(إنشائي|حديد|مظل|ستيل|هيكل|struct|steel|rebar|beam)/.test(lower)) {
+    disciplineId = 'struct';
+    disciplineCode = 'STR';
+    subDiscipline = 'هياكل معدنية';
+  } else if (/(ستانلس|درابزين|stainless)/.test(lower)) {
+    subDiscipline = 'ستانلس ستيل';
+  } else if (/(زجاج|ألومنيوم|واجهة|glass|aluminum)/.test(lower)) {
+    subDiscipline = 'ألومنيوم وزجاج';
+  } else if (/(دهان|طلاء|paint)/.test(lower)) {
+    subDiscipline = 'دهانات';
+  } else if (/(فاصل|تمدد|joint|sealant)/.test(lower)) {
+    subDiscipline = 'فواصل تمدد';
+  }
+
+  let locationZone = 'Piazza';
+  const zones = Array.isArray(context?.zones) ? context.zones : [];
+  if (/(بيتاز|بياتز|بيازا|piazza|ساحة)/.test(lower)) locationZone = 'Piazza';
+  else if (/(recreation|ترفيهي)/.test(lower)) locationZone = 'Recreation Garden';
+  else if (/(sculpture|منحوتات)/.test(lower)) locationZone = 'Sculpture Garden';
+  else if (/(ticketing|تذاكر|d13)/.test(lower)) locationZone = 'Ticketing Piazza D13';
+  else if (/(atrium|أتريوم|بهو)/.test(lower)) locationZone = 'Atrium';
+  else if (/(parking|بارك|موقف)/.test(lower)) locationZone = 'Parking';
+  else if (zones.length > 0) {
+    const foundZone = zones.find((z) => lower.includes(String(z).toLowerCase()));
+    if (foundZone) locationZone = String(foundZone);
+  }
+
+  const formalDescription = cleanOfflineFormalArabic(raw);
+  const title = formalDescription.replace(/[.!?؟]+$/, '').slice(0, 60).trim() || 'ملاحظة ميدانية';
+  return { title, formalDescription, disciplineId, disciplineCode, subDiscipline, locationZone };
 }
 
 function handleOfflineAssist(req, res) {
@@ -547,9 +669,16 @@ function handleOfflineAssist(req, res) {
     try { body = JSON.parse(raw || '{}'); } catch {}
     const action = body.action || body.task || 'enhance';
     const text = (body.text || body.prompt || '').trim();
-    let result = `${text ? `${text} — ` : ''}لوحظ عدم مطابقة التنفيذ للمواصفات القياسية والرسومات التنفيذية المعتمدة، ويلزم تلافي الملاحظة فوراً وإعادة الفحص طبقاً لاشتراطات استشاري المشروع.`;
-    if (action === 'translate') {
-      result = `Technical Engineering Note: ${text}`;
+    const context = body.context || {};
+    let result = cleanOfflineFormalArabic(text);
+    if (action === 'format_formal' || action === 'enhance' || action === 'polish') {
+      result = cleanOfflineFormalArabic(text);
+    } else if (action === 'translate') {
+      result = /[\u0600-\u06FF]/.test(text)
+        ? `Consultant Site Observation: ${text} — Requires rectification & re-inspection per approved drawings.`
+        : `ملاحظة موقع استشارية: ${text} — يلزم التلافي وإعادة الفحص طبقاً للمخططات المعتمدة.`;
+    } else if (action === 'progress_summary') {
+      result = 'شهد موقع مشروع المتحف المصري الكبير اليوم متابعة ميدانية مكثفة لأعمال التشطيبات والموقع العام عبر قطاعات العمل الرئيسية (Piazza / Recreation Garden / Sculpture Garden)، حيث تواصلت أعمال تركيب الرخام والتكسيات الحجرية، واستكمال تمديدات شبكات الري والإنارة الديكورية وأعمال اللاندسكيب والنخيل وفق المخططات التنفيذية المعتمدة، مع التشديد على استيفاء الملاحظات الفنية وتقديم طلبات الفحص الهندسية (WIR) فور الانتهاء من كل مرحلة.';
     } else if (action === 'root_cause') {
       result = '• مراجعة استقامة ومناسيب التنفيذ والتثبيت الميكانيكي.\n• إزالة الجزء غير المطابق وإعادة التنفيذ طبقاً للرسومات التنفيذية المعتمدة.';
     } else if (action === 'alternatives') {
@@ -558,17 +687,109 @@ function handleOfflineAssist(req, res) {
       result = '✅ نتائج المراجعة اللغوية والهندسية للتقرير:\n• تصحيح الأخطاء الإملائية الشائعة: (البداء ← البدء)، (الشارئح ← الشرائح)، (يتك ← يتم)، (الكبالت ← الكابلات)، (الصداء ← الصدأ).\n• التوصية الهندسية: التأكد من إرفاق أرقام طلبات الفحص (WIR) ومناسيب الضبط (Levels) في كل بند.';
     } else if (action === 'letter_review' || action === 'letter_draft') {
       result = 'With reference to the above-mentioned subject and approved drawings, the Contractor is hereby instructed to rectify all highlighted remarks and submit updated Inspection Requests (IR) without further delay.';
-    } else if (action === 'whatsapp_classify') {
+    } else if (action === 'whatsapp_classify' || action === 'voice_structure') {
+      const cls = classifyOfflineFieldNote(text, context);
       result = JSON.stringify({
-        title: (text || 'ملاحظة ميدانية').slice(0, 56),
-        summary: text,
-        disciplineCode: 'ARCH',
-        locationZone: 'Piazza',
-        targetModule: 'observation'
+        title: cls.title,
+        summary: cls.formalDescription,
+        formalDescription: cls.formalDescription,
+        disciplineId: cls.disciplineId,
+        disciplineCode: cls.disciplineCode,
+        subDiscipline: cls.subDiscipline,
+        locationZone: cls.locationZone,
+        targetModule: 'snaglist'
       });
     }
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
     res.end(JSON.stringify({ success: true, fallback: true, result }));
+  });
+}
+
+function probeLocalOllamaDesktop() {
+  return new Promise((resolve) => {
+    const req = http.get('http://127.0.0.1:11434/api/tags', (resp) => {
+      let body = '';
+      resp.on('data', (chunk) => (body += chunk));
+      resp.on('end', () => {
+        try {
+          const parsed = JSON.parse(body || '{}');
+          const models = Array.isArray(parsed.models) ? parsed.models : [];
+          resolve({ live: resp.statusCode === 200, models });
+        } catch {
+          resolve({ live: false, models: [] });
+        }
+      });
+    });
+    req.on('error', () => resolve({ live: false, models: [] }));
+    req.setTimeout(450, () => {
+      req.destroy();
+      resolve({ live: false, models: [] });
+    });
+  });
+}
+
+function handleOfflineAiCommand(req, res) {
+  let raw = '';
+  req.on('data', (chunk) => (raw += chunk));
+  req.on('end', async () => {
+    let body = {};
+    try { body = JSON.parse(raw || '{}'); } catch {}
+    const provider = String(body.provider || 'auto');
+    const command = String(body.command || body.text || '').trim();
+    const language = body.language === 'en' ? 'en' : 'ar';
+
+    if (command && (provider === 'ollama' || provider === 'auto')) {
+      const probe = await probeLocalOllamaDesktop();
+      if (probe.live) {
+        const modelName = (probe.models[0] && probe.models[0].name) || 'qwen2.5:7b';
+        try {
+          const ctrl = new AbortController();
+          const timer = setTimeout(() => ctrl.abort(), 12000);
+          const aiResp = await fetch('http://127.0.0.1:11434/v1/chat/completions', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            signal: ctrl.signal,
+            body: JSON.stringify({
+              model: modelName,
+              messages: [
+                {
+                  role: 'system',
+                  content: 'You are a Senior Construction Consultant Engineer inside GEM Site Manager. Respond concisely in ' + (language === 'en' ? 'English' : 'Arabic') + '.',
+                },
+                { role: 'user', content: command },
+              ],
+            }),
+          });
+          clearTimeout(timer);
+          if (aiResp.ok) {
+            const data = await aiResp.json();
+            const reply = String((data && data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) || '').trim();
+            if (reply) {
+              res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+              res.end(JSON.stringify({
+                success: true,
+                providerUsed: 'ollama',
+                modelUsed: modelName,
+                failoverOccurred: false,
+                reply,
+                actions: [],
+              }));
+              return;
+            }
+          }
+        } catch {
+          // fall through to built-in deterministic resolver on client
+        }
+      }
+    }
+
+    res.writeHead(503, { 'Content-Type': 'application/json; charset=utf-8' });
+    res.end(JSON.stringify({
+      success: false,
+      useLocalDeterministic: true,
+      code: 'OFFLINE_DESKTOP',
+      message: language === 'en' ? 'Using built-in offline engineering engine.' : 'يتم التنفيذ عبر المحرك الهندسي الداخلي.',
+    }));
   });
 }
 
@@ -590,6 +811,48 @@ function createStaticServer() {
       return;
     }
 
+    if (urlPath.startsWith('/api/sql/')) {
+      res.writeHead(404, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+      res.end(JSON.stringify({ error: 'SQL_BACKEND_UNAVAILABLE', offlineDesktop: true }));
+      return;
+    }
+
+    if (req.method === 'GET' && urlPath === '/api/ai/providers') {
+      probeLocalOllamaDesktop().then((probe) => {
+        const activeModel = (probe.models[0] && probe.models[0].name) || 'qwen2.5:7b';
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+        res.end(JSON.stringify({
+          ok: true,
+          offlineDesktop: true,
+          providers: [
+            { id: 'auto', nameAr: 'التبديل التلقائي الذكي (المحرك الداخلي + Ollama المحلي)', nameEn: 'Smart Auto-Failover (Offline + Local Ollama)', tier: 'auto', configured: true, defaultModel: probe.live ? activeModel : 'gem-deterministic-v2', notesAr: 'يعمل مباشرة دون إنترنت أو مفاتيح', notesEn: 'Works locally without keys' },
+            { id: 'ollama', nameAr: 'Ollama محلي 100% على جهازك (مجاني بلا حدود وبدون نت)', nameEn: 'Ollama Local AI (100% Free & Offline)', tier: 'local', configured: probe.live, defaultModel: activeModel, notesAr: 'يتصل تلقائياً عند تشغيل Ollama على المنفذ 11434', notesEn: 'Auto-detected on port 11434' },
+            { id: 'offline', nameAr: 'المحرك الهندسي الداخلي (يعمل دائماً بدون نت أو توكنز)', nameEn: 'Built-in Offline Engineering Engine (Always Ready)', tier: 'offline', configured: true, defaultModel: 'gem-deterministic-v2', notesAr: 'تعديل الجداول والتقارير والخطابات دون نت', notesEn: 'Always-ready offline engine' },
+            { id: 'gemini', nameAr: 'Gemini 3.1 Flash Lite (يتطلب تشغيل النسخة السحابية)', nameEn: 'Gemini 3.1 Flash Lite (Cloud Server)', tier: 'free', configured: false, defaultModel: 'gemini-3.1-flash-lite', notesAr: 'يعمل في النسخة السحابية المتصلة بالخادم', notesEn: 'Available in online server mode' },
+            { id: 'gemini_hydrogen', nameAr: 'Gemini 4 Hydrogen (يتطلب تشغيل النسخة السحابية)', nameEn: 'Gemini 4 Hydrogen (Cloud Server)', tier: 'free', configured: false, defaultModel: 'gemini-4-hydrogen', notesAr: 'يعمل في النسخة السحابية المتصلة بالخادم', notesEn: 'Available in online server mode' },
+            { id: 'gemini_fidic', nameAr: 'خبير العقود وخطابات FIDIC (يتطلب تشغيل النسخة السحابية)', nameEn: 'FIDIC Specialist (Cloud Server)', tier: 'free', configured: false, defaultModel: 'gemini-4-hydrogen', notesAr: 'يعمل في النسخة السحابية المتصلة بالخادم', notesEn: 'Available in online server mode' },
+            { id: 'gemini_vision', nameAr: 'فاحص صور العيوب بالموقع Vision AI (يتطلب تشغيل النسخة السحابية)', nameEn: 'Vision AI Inspector (Cloud Server)', tier: 'free', configured: false, defaultModel: 'gemini-3.1-flash-lite', notesAr: 'يعمل في النسخة السحابية المتصلة بالخادم', notesEn: 'Available in online server mode' },
+          ],
+        }));
+      });
+      return;
+    }
+
+    if (req.method === 'POST' && urlPath === '/api/ai/command') {
+      handleOfflineAiCommand(req, res);
+      return;
+    }
+
+    if (req.method === 'POST' && urlPath === '/api/ai/analyze-photo') {
+      res.writeHead(503, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify({
+        success: false,
+        code: 'OFFLINE_DESKTOP',
+        message: 'فحص الصور بالذكاء الاصطناعي Vision AI يتطلب فتح نسخة الخادم المتصل بالإنترنت (أو تفعيل خادم الذكاء).',
+      }));
+      return;
+    }
+
     if (req.method === 'POST' && urlPath === '/api/gemini/assist') {
       handleOfflineAssist(req, res);
       return;
@@ -601,9 +864,30 @@ function createStaticServer() {
       return;
     }
 
+    if (req.method === 'POST' && urlPath === '/api/gemini/search-parse') {
+      res.writeHead(503, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify({ success: false, code: 'OFFLINE_DESKTOP' }));
+      return;
+    }
+
     if (urlPath === '/api/whatsapp/inbox') {
       res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
       res.end(JSON.stringify({ success: true, count: 0, items: [] }));
+      return;
+    }
+
+    if (urlPath === '/api/whatsapp/status') {
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+      res.end(JSON.stringify({
+        success: true,
+        offlineDesktop: true,
+        webhookPath: '/api/whatsapp/webhook',
+        verifyTokenConfigured: false,
+        appSecretConfigured: false,
+        accessTokenConfigured: false,
+        aiConfigured: false,
+        graphApiVersion: 'v21.0'
+      }));
       return;
     }
 
@@ -678,6 +962,12 @@ function createStaticServer() {
       return;
     }
 
+    if (urlPath.startsWith('/api/')) {
+      res.writeHead(404, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify({ ok: false, error: 'offline_desktop_mode' }));
+      return;
+    }
+
     const rel = urlPath.replace(/^\/+/, '');
     let filePath = path.resolve(DIST_DIR, rel || 'index.html');
     if (!filePath.startsWith(DIST_DIR)) {
@@ -724,11 +1014,11 @@ async function start() {
 
   const existingPing = await getPingResponse(4173);
   if (existingPing === `GEM-OK:${BUILD_STAMP}`) {
-    const url = `http://127.0.0.1:4173/?v=${BUILD_STAMP}`;
+    const url = `http://localhost:4173/?v=${BUILD_STAMP}`;
     console.log(`GEM App (${BUILD_STAMP}) is already running at ${url}. Opening window...`);
     openBrowserAppWindow(url);
     process.exit(0);
-  } else if (existingPing.startsWith('GEM-OK')) {
+  } else if (existingPing.startsWith('GEM-OK') || existingPing.includes('GEM Site Manager') || existingPing.includes('snaglist')) {
     console.log('Replacing older running desktop server on port 4173 with latest build...');
     stopStaleServerOnPort(4173);
     await new Promise((r) => setTimeout(r, 350));
@@ -738,8 +1028,8 @@ async function start() {
     const started = await new Promise((resolve) => {
       const server = createStaticServer();
       server.once('error', () => resolve(false));
-      server.listen(port, '127.0.0.1', () => {
-        const url = `http://127.0.0.1:${port}/?v=${BUILD_STAMP}`;
+      server.listen(port, () => {
+        const url = `http://localhost:${port}/?v=${BUILD_STAMP}`;
         console.log('============================================================');
         console.log(` GEM Construction Management System (${BUILD_STAMP}) running!`);
         console.log(` Local URL: ${url}`);
@@ -778,9 +1068,9 @@ if command -v node >/dev/null 2>&1; then
 fi
 
 if command -v python3 >/dev/null 2>&1; then
-  URL="http://127.0.0.1:4173/?v=__BUILD_STAMP__"
+  URL="http://localhost:4173/?v=__BUILD_STAMP__"
   (sleep 1 && (open "$URL" 2>/dev/null || xdg-open "$URL" 2>/dev/null || true)) &
-  python3 -m http.server 4173 --directory dist --bind 127.0.0.1
+  python3 -m http.server 4173 --directory dist --bind localhost
   exit 0
 fi
 
@@ -829,9 +1119,13 @@ def main():
         ignored = set()
         rel = os.path.relpath(directory, DIST_DIR).replace('\\', '/')
         for item in contents:
+            low = item.lower()
             if rel == 'assets' and item == 'downloads':
                 ignored.add(item)
-            elif rel == 'assets/aistudio' and item.lower().endswith('.pdf'):
+            elif rel == 'assets/aistudio' and (
+                low.endswith(('.pdf', '.html', '.md', '.tsx', '.json'))
+                or low.startswith(('1_', '3af9a1c2', 'capture_', 'whatsapp_image_', '____________', 'paste_', 'tt_'))
+            ):
                 ignored.add(item)
         return ignored
 
@@ -852,6 +1146,9 @@ def main():
     # Top-level Unicode-safe launcher OUTSIDE GEM_Construction_App/
     with open(os.path.join(STAGING_DIR, 'تشغيل.vbs'), 'wb') as f:
         f.write(ROOT_RUN_VBS.replace('\n', '\r\n').encode('ascii'))
+
+    with open(os.path.join(app_root, 'run-silent.vbs'), 'wb') as f:
+        f.write(APP_RUN_VBS.replace('\n', '\r\n').encode('ascii'))
 
     start_bat = START_BAT.replace('__BUILD_STAMP__', BUILD_STAMP)
     with open(os.path.join(app_root, 'START_GEM_APP.bat'), 'wb') as f:
@@ -885,7 +1182,11 @@ def main():
                 arcname = os.path.relpath(full_path, STAGING_DIR).replace('\\', '/')
                 info = zipfile.ZipInfo.from_file(full_path, arcname)
                 if fname.endswith('.sh'):
+                    info.create_system = 3
                     info.external_attr = (0o755 & 0xFFFF) << 16
+                else:
+                    info.create_system = 0
+                    info.external_attr = 0x20  # Standard Windows/DOS ARCHIVE attribute
                 if not arcname.isascii():
                     info.flag_bits |= 0x800
                 with open(full_path, 'rb') as src:
@@ -893,6 +1194,11 @@ def main():
 
     os.replace(tmp_zip, OUTPUT_ZIP)
     shutil.rmtree(STAGING_DIR)
+
+    # Keep dist/assets/downloads synchronized if dist/ already exists
+    dist_downloads_dir = os.path.join(DIST_DIR, 'assets', 'downloads')
+    if os.path.isdir(dist_downloads_dir):
+        shutil.copy2(OUTPUT_ZIP, os.path.join(dist_downloads_dir, os.path.basename(OUTPUT_ZIP)))
 
     size_mb = os.path.getsize(OUTPUT_ZIP) / (1024 * 1024)
     print(f'Created {OUTPUT_ZIP} ({size_mb:.2f} MB) [Build {BUILD_STAMP}]')

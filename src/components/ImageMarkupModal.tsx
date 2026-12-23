@@ -1,9 +1,11 @@
 import React, { useRef, useState, useEffect } from 'react';
 import {
-  X, Check, RotateCcw, Trash2, ArrowUpRight,
-  Circle, Square, Type, Pencil, AlertTriangle,
-  Cloud, Ruler
+  X, Check, RotateCcw, RotateCw, Trash2, ArrowUpRight,
+  Square, Circle, Type, Pencil, ZoomIn, ZoomOut,
+  Highlighter, ArrowLeftRight, Cloud, CheckCircle2, XCircle, Stamp
 } from 'lucide-react';
+import type { PhotoSvgAnnotation } from '../types';
+import { usePersistentDraft } from '../hooks/usePersistentDraft';
 
 interface ImageMarkupModalProps {
   isOpen: boolean;
@@ -11,15 +13,29 @@ interface ImageMarkupModalProps {
   imageUrl: string;
   photoId: string;
   initialCaption?: string;
-  onSave: (annotatedDataUrl: string, updatedCaption: string) => void;
+  initialSvgAnnotations?: PhotoSvgAnnotation[];
+  onSave: (annotatedDataUrl: string, updatedCaption: string, svgAnnotations?: PhotoSvgAnnotation[]) => void;
 }
 
-type ToolType = 'brush' | 'arrow' | 'circle' | 'rect' | 'cloud' | 'measure' | 'text' | 'stamp';
+type ToolType =
+  | 'brush'
+  | 'highlighter'
+  | 'circle'
+  | 'ellipse'
+  | 'arrow'
+  | 'double_arrow'
+  | 'rect'
+  | 'cloud'
+  | 'check_mark'
+  | 'cross_mark'
+  | 'stamp_badge'
+  | 'text';
 
 interface DrawingAction {
   tool: ToolType;
   color: string;
   strokeWidth: number;
+  opacity?: number;
   points?: { x: number; y: number }[];
   startX?: number;
   startY?: number;
@@ -32,49 +48,130 @@ export const ImageMarkupModal: React.FC<ImageMarkupModalProps> = ({
   isOpen,
   onClose,
   imageUrl,
+  photoId,
   initialCaption = '',
+  initialSvgAnnotations,
   onSave,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const containerRef = useRef<HTMLDivElement | null>(null);
   const [imageLoaded, setImageLoaded] = useState(false);
   const [naturalSize, setNaturalSize] = useState<{ width: number; height: number }>({ width: 800, height: 600 });
-  
-  const [activeTool, setActiveTool] = useState<ToolType>('arrow');
-  const [selectedColor, setSelectedColor] = useState<string>('#ef4444'); // Default engineering red
+
+  // Freehand Pen (brush) is the default primary tool per user workflow
+  const [activeTool, setActiveTool] = useState<ToolType>('brush');
+  const [selectedColor, setSelectedColor] = useState<string>('#ef4444');
   const [strokeWidth, setStrokeWidth] = useState<number>(4);
-  const [textInput, setTextInput] = useState<string>('موقع الخلل');
+  const [markupOpacity, setMarkupOpacity] = useState<number>(1);
+  const [textInput, setTextInput] = useState<string>('ملاحظة');
   const [caption, setCaption] = useState<string>(initialCaption);
+  const [zoom, setZoom] = useState<number>(1);
 
   const [actions, setActions] = useState<DrawingAction[]>([]);
+  const [redoStack, setRedoStack] = useState<DrawingAction[]>([]);
   const [isDrawing, setIsDrawing] = useState(false);
   const [currentAction, setCurrentAction] = useState<DrawingAction | null>(null);
 
   const colors = [
-    { name: 'أحمر تحذيري', value: '#ef4444' },
-    { name: 'أصفر هندسي', value: '#eab308' },
+    { name: 'أحمر', value: '#ef4444' },
+    { name: 'أصفر', value: '#f59e0b' },
     { name: 'أزرق', value: '#3b82f6' },
-    { name: 'أخضر فسفوري', value: '#10b981' },
+    { name: 'أخضر', value: '#10b981' },
     { name: 'أبيض', value: '#ffffff' },
     { name: 'أسود', value: '#0f172a' },
   ];
 
-  // Load natural image dimensions
+  const hydrateSvgToActions = (
+    svgList: PhotoSvgAnnotation[] | undefined,
+    width: number,
+    height: number
+  ): DrawingAction[] => {
+    if (!Array.isArray(svgList) || svgList.length === 0) return [];
+    const toPx = (pt: { x: number; y: number }) => ({
+      x: (pt.x / 100) * width,
+      y: (pt.y / 100) * height,
+    });
+    return svgList.map((s) => {
+      const toolMap: Record<PhotoSvgAnnotation['kind'], ToolType> = {
+        pen: 'brush',
+        highlight: 'highlighter',
+        arrow: 'arrow',
+        double_arrow: 'double_arrow',
+        rect: 'rect',
+        circle: 'circle',
+        ellipse: 'ellipse',
+        line: 'arrow',
+        cloud: 'cloud',
+        text: 'text',
+      };
+      const mappedTool = toolMap[s.kind] || 'brush';
+      const pts = (s.points || []).map(toPx);
+      if (mappedTool === 'brush' || mappedTool === 'highlighter') {
+        return {
+          tool: mappedTool,
+          color: s.color || '#ef4444',
+          strokeWidth: s.strokeWidth || 4,
+          opacity: s.fillOpacity ?? 1,
+          points: pts,
+        };
+      }
+      const p0 = pts[0] || { x: width * 0.5, y: height * 0.5 };
+      const p1 = pts[1] || p0;
+      return {
+        tool: mappedTool,
+        color: s.color || '#ef4444',
+        strokeWidth: s.strokeWidth || 4,
+        opacity: s.fillOpacity ?? 1,
+        startX: p0.x,
+        startY: p0.y,
+        endX: p1.x,
+        endY: p1.y,
+        ...(s.text ? { text: s.text } : {}),
+      };
+    });
+  };
+
   useEffect(() => {
     if (!isOpen || !imageUrl) return;
     setCaption(initialCaption || '');
     setActions([]);
+    setRedoStack([]);
+    setZoom(1);
+    setActiveTool('brush');
+    setImageLoaded(false);
     const img = new Image();
     img.src = imageUrl;
     img.onload = () => {
       const w = img.naturalWidth || 800;
       const h = img.naturalHeight || 600;
       setNaturalSize({ width: w, height: h });
+      if (Array.isArray(initialSvgAnnotations) && initialSvgAnnotations.length > 0) {
+        setActions(hydrateSvgToActions(initialSvgAnnotations, w, h));
+      }
       setImageLoaded(true);
     };
-  }, [isOpen, imageUrl, initialCaption]);
+  }, [isOpen, imageUrl, initialCaption, initialSvgAnnotations]);
 
-  // Redraw canvas whenever actions or current action changes
+  const draftSvgAnnotations = React.useMemo(
+    () =>
+      imageLoaded
+        ? serializeActionsToSvg(actions, naturalSize.width, naturalSize.height)
+        : [],
+    [actions, imageLoaded, naturalSize.width, naturalSize.height]
+  );
+
+  const { clear: clearMarkupDraft, flush: flushMarkupDraft } = usePersistentDraft(
+    `image_markup_${photoId || 'active'}`,
+    { caption, svgAnnotations: draftSvgAnnotations },
+    isOpen && imageLoaded && (actions.length > 0 || caption !== (initialCaption || '')),
+    (draft) => {
+      if (typeof draft.caption === 'string') setCaption(draft.caption);
+      if (Array.isArray(draft.svgAnnotations) && draft.svgAnnotations.length > 0) {
+        setActions(hydrateSvgToActions(draft.svgAnnotations, naturalSize.width, naturalSize.height));
+      }
+    },
+    3000
+  );
+
   useEffect(() => {
     if (!imageLoaded) return;
     const canvas = canvasRef.current;
@@ -82,28 +179,47 @@ export const ImageMarkupModal: React.FC<ImageMarkupModalProps> = ({
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    // Clear
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-    // Draw saved actions
     const allActions = currentAction ? [...actions, currentAction] : actions;
     allActions.forEach(action => {
       drawShape(ctx, action);
     });
   }, [actions, currentAction, imageLoaded]);
 
+  const drawArrowHead = (
+    ctx: CanvasRenderingContext2D,
+    fromX: number,
+    fromY: number,
+    toX: number,
+    toY: number,
+    headLength: number
+  ) => {
+    const angle = Math.atan2(toY - fromY, toX - fromX);
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(toX, toY);
+    ctx.lineTo(toX - headLength * Math.cos(angle - Math.PI / 6), toY - headLength * Math.sin(angle - Math.PI / 6));
+    ctx.lineTo(toX - headLength * Math.cos(angle + Math.PI / 6), toY - headLength * Math.sin(angle + Math.PI / 6));
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  };
+
   const drawShape = (ctx: CanvasRenderingContext2D, action: DrawingAction) => {
     const resScale = Math.max(1, naturalSize.width / 750);
     const scaledStroke = action.strokeWidth * resScale;
     ctx.save();
+    ctx.globalAlpha = action.tool === 'highlighter' ? Math.min(0.45, action.opacity ?? 0.38) : (action.opacity ?? 1);
     ctx.strokeStyle = action.color;
     ctx.fillStyle = action.color;
-    ctx.lineWidth = scaledStroke;
+    ctx.lineWidth = action.tool === 'highlighter' ? scaledStroke * 3 : scaledStroke;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
 
     switch (action.tool) {
       case 'brush':
+      case 'highlighter':
         if (action.points && action.points.length > 1) {
           ctx.beginPath();
           ctx.moveTo(action.points[0].x, action.points[0].y);
@@ -114,21 +230,38 @@ export const ImageMarkupModal: React.FC<ImageMarkupModalProps> = ({
         }
         break;
 
-      case 'arrow':
+      case 'circle':
         if (action.startX !== undefined && action.startY !== undefined && action.endX !== undefined && action.endY !== undefined) {
-          drawArrow(ctx, action.startX, action.startY, action.endX, action.endY, scaledStroke * 3.5);
+          const r = Math.max(4, Math.hypot(action.endX - action.startX, action.endY - action.startY));
+          ctx.beginPath();
+          ctx.arc(action.startX, action.startY, r, 0, Math.PI * 2);
+          ctx.stroke();
         }
         break;
 
-      case 'circle':
+      case 'ellipse':
         if (action.startX !== undefined && action.startY !== undefined && action.endX !== undefined && action.endY !== undefined) {
-          const radiusX = Math.abs(action.endX - action.startX) / 2;
-          const radiusY = Math.abs(action.endY - action.startY) / 2;
-          const centerX = (action.startX + action.endX) / 2;
-          const centerY = (action.startY + action.endY) / 2;
+          const cx = (action.startX + action.endX) / 2;
+          const cy = (action.startY + action.endY) / 2;
+          const rx = Math.max(4, Math.abs(action.endX - action.startX) / 2);
+          const ry = Math.max(4, Math.abs(action.endY - action.startY) / 2);
           ctx.beginPath();
-          ctx.ellipse(centerX, centerY, radiusX, radiusY, 0, 0, Math.PI * 2);
+          ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
           ctx.stroke();
+        }
+        break;
+
+      case 'arrow':
+      case 'double_arrow':
+        if (action.startX !== undefined && action.startY !== undefined && action.endX !== undefined && action.endY !== undefined) {
+          ctx.beginPath();
+          ctx.moveTo(action.startX, action.startY);
+          ctx.lineTo(action.endX, action.endY);
+          ctx.stroke();
+          drawArrowHead(ctx, action.startX, action.startY, action.endX, action.endY, scaledStroke * 3.5);
+          if (action.tool === 'double_arrow') {
+            drawArrowHead(ctx, action.endX, action.endY, action.startX, action.startY, scaledStroke * 3.5);
+          }
         }
         break;
 
@@ -144,49 +277,86 @@ export const ImageMarkupModal: React.FC<ImageMarkupModalProps> = ({
 
       case 'cloud':
         if (action.startX !== undefined && action.startY !== undefined && action.endX !== undefined && action.endY !== undefined) {
-          const x = Math.min(action.startX, action.endX);
-          const y = Math.min(action.startY, action.endY);
-          const w = Math.max(30, Math.abs(action.endX - action.startX));
-          const h = Math.max(20, Math.abs(action.endY - action.startY));
+          const rx = Math.min(action.startX, action.endX);
+          const ry = Math.min(action.startY, action.endY);
+          const rw = Math.max(12, Math.abs(action.endX - action.startX));
+          const rh = Math.max(12, Math.abs(action.endY - action.startY));
+          const step = Math.max(18, Math.min(rw, rh) / 4);
+          const bumpsX = Math.max(2, Math.round(rw / step));
+          const bumpsY = Math.max(2, Math.round(rh / step));
           ctx.beginPath();
-          const stepX = w / 4;
-          const stepY = h / 2;
-          for (let i = 0; i < 4; i++) {
-            ctx.arc(x + stepX * i + stepX / 2, y, stepX / 2, Math.PI, 0, false);
+          ctx.moveTo(rx, ry);
+          for (let i = 0; i < bumpsX; i++) {
+            const x1 = rx + (rw * (i + 0.5)) / bumpsX;
+            const x2 = rx + (rw * (i + 1)) / bumpsX;
+            ctx.quadraticCurveTo(x1, ry - step * 0.45, x2, ry);
           }
-          for (let j = 0; j < 2; j++) {
-            ctx.arc(x + w, y + stepY * j + stepY / 2, stepY / 2, -Math.PI / 2, Math.PI / 2, false);
+          for (let i = 0; i < bumpsY; i++) {
+            const y1 = ry + (rh * (i + 0.5)) / bumpsY;
+            const y2 = ry + (rh * (i + 1)) / bumpsY;
+            ctx.quadraticCurveTo(rx + rw + step * 0.45, y1, rx + rw, y2);
           }
-          for (let i = 3; i >= 0; i--) {
-            ctx.arc(x + stepX * i + stepX / 2, y + h, stepX / 2, 0, Math.PI, false);
+          for (let i = bumpsX; i > 0; i--) {
+            const x1 = rx + (rw * (i - 0.5)) / bumpsX;
+            const x2 = rx + (rw * (i - 1)) / bumpsX;
+            ctx.quadraticCurveTo(x1, ry + rh + step * 0.45, x2, ry + rh);
           }
-          for (let j = 1; j >= 0; j--) {
-            ctx.arc(x, y + stepY * j + stepY / 2, stepY / 2, Math.PI / 2, -Math.PI / 2, false);
+          for (let i = bumpsY; i > 0; i--) {
+            const y1 = ry + (rh * (i - 0.5)) / bumpsY;
+            const y2 = ry + (rh * (i - 1)) / bumpsY;
+            ctx.quadraticCurveTo(rx - step * 0.45, y1, rx, y2);
           }
+          ctx.closePath();
           ctx.stroke();
         }
         break;
 
-      case 'measure':
+      case 'check_mark':
         if (action.startX !== undefined && action.startY !== undefined && action.endX !== undefined && action.endY !== undefined) {
+          const x0 = Math.min(action.startX, action.endX);
+          const y0 = Math.min(action.startY, action.endY);
+          const w = Math.max(12, Math.abs(action.endX - action.startX));
+          const h = Math.max(12, Math.abs(action.endY - action.startY));
           ctx.beginPath();
-          ctx.moveTo(action.startX, action.startY);
-          ctx.lineTo(action.endX, action.endY);
+          ctx.moveTo(x0 + w * 0.14, y0 + h * 0.54);
+          ctx.lineTo(x0 + w * 0.42, y0 + h * 0.82);
+          ctx.lineTo(x0 + w * 0.88, y0 + h * 0.18);
           ctx.stroke();
-          const angle = Math.atan2(action.endY - action.startY, action.endX - action.startX);
-          const tLen = scaledStroke * 3.2;
+        }
+        break;
+
+      case 'cross_mark':
+        if (action.startX !== undefined && action.startY !== undefined && action.endX !== undefined && action.endY !== undefined) {
+          const x0 = Math.min(action.startX, action.endX);
+          const y0 = Math.min(action.startY, action.endY);
+          const w = Math.max(12, Math.abs(action.endX - action.startX));
+          const h = Math.max(12, Math.abs(action.endY - action.startY));
           ctx.beginPath();
-          ctx.moveTo(action.startX - Math.sin(angle) * tLen, action.startY + Math.cos(angle) * tLen);
-          ctx.lineTo(action.startX + Math.sin(angle) * tLen, action.startY - Math.cos(angle) * tLen);
-          ctx.moveTo(action.endX - Math.sin(angle) * tLen, action.endY + Math.cos(angle) * tLen);
-          ctx.lineTo(action.endX + Math.sin(angle) * tLen, action.endY - Math.cos(angle) * tLen);
+          ctx.moveTo(x0 + w * 0.18, y0 + h * 0.18);
+          ctx.lineTo(x0 + w * 0.82, y0 + h * 0.82);
+          ctx.moveTo(x0 + w * 0.82, y0 + h * 0.18);
+          ctx.lineTo(x0 + w * 0.18, y0 + h * 0.82);
           ctx.stroke();
-          const distPx = Math.round(Math.hypot(action.endX - action.startX, action.endY - action.startY));
-          const midX = (action.startX + action.endX) / 2;
-          const midY = (action.startY + action.endY) / 2;
-          ctx.font = `bold ${Math.max(14, Math.round(scaledStroke * 3))}px Arial, sans-serif`;
-          ctx.fillStyle = action.color;
-          ctx.fillText(`${distPx}px`, midX + 6, midY - 6);
+        }
+        break;
+
+      case 'stamp_badge':
+        if (action.startX !== undefined && action.startY !== undefined) {
+          const label = action.text || 'SNAG';
+          const fontSize = Math.max(16, Math.round(scaledStroke * 3.8));
+          ctx.font = `bold ${fontSize}px 'Cairo', Arial, sans-serif`;
+          const metrics = ctx.measureText(label);
+          const bw = metrics.width + 28;
+          const bh = fontSize + 18;
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+          ctx.beginPath();
+          ctx.roundRect(action.startX - bw / 2, action.startY - bh / 2, bw, bh, 8);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = action.color === '#0f172a' ? '#ffffff' : action.color;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(label, action.startX, action.startY + 1);
         }
         break;
 
@@ -197,53 +367,16 @@ export const ImageMarkupModal: React.FC<ImageMarkupModalProps> = ({
           ctx.textBaseline = 'top';
           const textMetrics = ctx.measureText(action.text);
           ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+          ctx.beginPath();
           ctx.roundRect(action.startX - 8, action.startY - 6, textMetrics.width + 16, fontSize + 12, 6);
           ctx.fill();
-          ctx.strokeStyle = action.color;
-          ctx.lineWidth = Math.max(1.5, resScale);
-          ctx.stroke();
-          ctx.fillStyle = action.color;
+          ctx.fillStyle = action.color === '#0f172a' ? '#ffffff' : action.color;
           ctx.fillText(action.text, action.startX, action.startY);
-        }
-        break;
-
-      case 'stamp':
-        if (action.startX !== undefined && action.startY !== undefined) {
-          const size = Math.max(32, scaledStroke * 7.5);
-          ctx.beginPath();
-          ctx.arc(action.startX, action.startY, size / 2, 0, Math.PI * 2);
-          ctx.fillStyle = 'rgba(239, 68, 68, 0.92)';
-          ctx.fill();
-          ctx.lineWidth = Math.max(2, resScale * 1.5);
-          ctx.strokeStyle = '#ffffff';
-          ctx.stroke();
-
-          ctx.fillStyle = '#ffffff';
-          ctx.font = `bold ${size * 0.55}px Arial`;
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.fillText('!', action.startX, action.startY);
         }
         break;
     }
 
     ctx.restore();
-  };
-
-  const drawArrow = (ctx: CanvasRenderingContext2D, fromX: number, fromY: number, toX: number, toY: number, headLength: number) => {
-    const angle = Math.atan2(toY - fromY, toX - fromX);
-    ctx.beginPath();
-    ctx.moveTo(fromX, fromY);
-    ctx.lineTo(toX, toY);
-    ctx.stroke();
-
-    // Arrowhead
-    ctx.beginPath();
-    ctx.moveTo(toX, toY);
-    ctx.lineTo(toX - headLength * Math.cos(angle - Math.PI / 6), toY - headLength * Math.sin(angle - Math.PI / 6));
-    ctx.lineTo(toX - headLength * Math.cos(angle + Math.PI / 6), toY - headLength * Math.sin(angle + Math.PI / 6));
-    ctx.closePath();
-    ctx.fill();
   };
 
   const getCanvasCoordinates = (e: React.PointerEvent<HTMLCanvasElement>) => {
@@ -258,49 +391,50 @@ export const ImageMarkupModal: React.FC<ImageMarkupModalProps> = ({
     };
   };
 
+  const commitAction = (next: DrawingAction) => {
+    setActions(prev => [...prev, next]);
+    setRedoStack([]);
+  };
+
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     e.preventDefault();
     try {
       e.currentTarget.setPointerCapture(e.pointerId);
     } catch {
-      // ignore if capture unsupported
+      // ignore if unsupported
     }
     const { x, y } = getCanvasCoordinates(e);
+
+    if (activeTool === 'text' || activeTool === 'stamp_badge') {
+      commitAction({
+        tool: activeTool,
+        color: selectedColor,
+        strokeWidth,
+        opacity: markupOpacity,
+        startX: x,
+        startY: y,
+        text: textInput.trim() || (activeTool === 'stamp_badge' ? 'معتمد / فحص' : 'ملاحظة'),
+      });
+      setIsDrawing(false);
+      return;
+    }
+
     setIsDrawing(true);
 
-    if (activeTool === 'brush') {
+    if (activeTool === 'brush' || activeTool === 'highlighter') {
       setCurrentAction({
-        tool: 'brush',
+        tool: activeTool,
         color: selectedColor,
         strokeWidth,
+        opacity: markupOpacity,
         points: [{ x, y }],
       });
-    } else if (activeTool === 'stamp') {
-      const newAction: DrawingAction = {
-        tool: 'stamp',
-        color: selectedColor,
-        strokeWidth,
-        startX: x,
-        startY: y,
-      };
-      setActions(prev => [...prev, newAction]);
-      setIsDrawing(false);
-    } else if (activeTool === 'text') {
-      const newAction: DrawingAction = {
-        tool: 'text',
-        color: selectedColor,
-        strokeWidth,
-        startX: x,
-        startY: y,
-        text: textInput || 'ملاحظة الموقع',
-      };
-      setActions(prev => [...prev, newAction]);
-      setIsDrawing(false);
     } else {
       setCurrentAction({
         tool: activeTool,
         color: selectedColor,
         strokeWidth,
+        opacity: markupOpacity,
         startX: x,
         startY: y,
         endX: x,
@@ -314,41 +448,89 @@ export const ImageMarkupModal: React.FC<ImageMarkupModalProps> = ({
     e.preventDefault();
     const { x, y } = getCanvasCoordinates(e);
 
-    if (currentAction.tool === 'brush') {
-      setCurrentAction(prev => {
-        if (!prev) return null;
-        return {
-          ...prev,
-          points: [...(prev.points || []), { x, y }],
-        };
-      });
+    if (currentAction.tool === 'brush' || currentAction.tool === 'highlighter') {
+      setCurrentAction(prev => (prev ? { ...prev, points: [...(prev.points || []), { x, y }] } : null));
     } else {
-      setCurrentAction(prev => {
-        if (!prev) return null;
-        return {
-          ...prev,
-          endX: x,
-          endY: y,
-        };
-      });
+      setCurrentAction(prev => (prev ? { ...prev, endX: x, endY: y } : null));
     }
   };
 
   const handlePointerUp = () => {
     if (isDrawing && currentAction) {
-      setActions(prev => [...prev, currentAction]);
+      commitAction(currentAction);
     }
     setIsDrawing(false);
     setCurrentAction(null);
   };
 
   const handleUndo = () => {
-    setActions(prev => prev.slice(0, prev.length - 1));
+    setActions(prev => {
+      if (prev.length === 0) return prev;
+      const last = prev[prev.length - 1];
+      setRedoStack(r => [...r, last]);
+      return prev.slice(0, -1);
+    });
+  };
+
+  const handleRedo = () => {
+    setRedoStack(prev => {
+      if (prev.length === 0) return prev;
+      const restored = prev[prev.length - 1];
+      setActions(a => [...a, restored]);
+      return prev.slice(0, -1);
+    });
   };
 
   const handleClear = () => {
     setActions([]);
+    setRedoStack([]);
+    clearMarkupDraft();
   };
+
+  function serializeActionsToSvg(
+    list: DrawingAction[],
+    width: number,
+    height: number
+  ): PhotoSvgAnnotation[] {
+    const safeW = Math.max(1, width);
+    const safeH = Math.max(1, height);
+    const norm = (x: number, y: number) => ({
+      x: Number(((x / safeW) * 100).toFixed(2)),
+      y: Number(((y / safeH) * 100).toFixed(2)),
+    });
+    return list.map((a, idx) => {
+      const kindMap: Record<ToolType, PhotoSvgAnnotation['kind']> = {
+        brush: 'pen',
+        highlighter: 'highlight',
+        circle: 'circle',
+        ellipse: 'ellipse',
+        arrow: 'arrow',
+        double_arrow: 'double_arrow',
+        rect: 'rect',
+        cloud: 'cloud',
+        check_mark: 'pen',
+        cross_mark: 'pen',
+        stamp_badge: 'text',
+        text: 'text',
+      };
+      const pts =
+        a.points && a.points.length > 0
+          ? a.points.map((p) => norm(p.x, p.y))
+          : [
+              norm(a.startX ?? 0, a.startY ?? 0),
+              norm(a.endX ?? a.startX ?? 0, a.endY ?? a.startY ?? 0),
+            ];
+      return {
+        id: `svg-${idx}-${Date.now()}`,
+        kind: kindMap[a.tool] || 'pen',
+        points: pts,
+        color: a.color,
+        strokeWidth: a.strokeWidth,
+        fillOpacity: a.opacity,
+        ...(a.text ? { text: a.text } : {}),
+      };
+    });
+  }
 
   const handleSaveAnnotatedImage = () => {
     const canvas = canvasRef.current;
@@ -360,6 +542,8 @@ export const ImageMarkupModal: React.FC<ImageMarkupModalProps> = ({
     const compositeCtx = compositeCanvas.getContext('2d');
     if (!compositeCtx) return;
 
+    const svgAnnotations = serializeActionsToSvg(actions, naturalSize.width, naturalSize.height);
+
     const img = new Image();
     if (imageUrl.startsWith('http')) {
       img.crossOrigin = 'anonymous';
@@ -368,220 +552,197 @@ export const ImageMarkupModal: React.FC<ImageMarkupModalProps> = ({
     img.onload = () => {
       compositeCtx.drawImage(img, 0, 0, naturalSize.width, naturalSize.height);
       compositeCtx.drawImage(canvas, 0, 0, naturalSize.width, naturalSize.height);
-
-      compositeCtx.fillStyle = 'rgba(15, 23, 42, 0.72)';
-      compositeCtx.roundRect(15, naturalSize.height - 35, 250, 24, 4);
-      compositeCtx.fill();
-      compositeCtx.font = '11px Arial';
-      compositeCtx.fillStyle = '#38bdf8';
-      compositeCtx.fillText('GEM INSPECTION MARKUP', 25, naturalSize.height - 19);
-
-      const finalDataUrl = compositeCanvas.toDataURL('image/jpeg', 0.88);
-      onSave(finalDataUrl, caption);
+      const finalDataUrl = compositeCanvas.toDataURL('image/jpeg', 0.9);
+      clearMarkupDraft();
+      onSave(finalDataUrl, caption, svgAnnotations);
       onClose();
     };
   };
 
   if (!isOpen) return null;
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-sm p-0 sm:p-4 animate-in fade-in duration-150">
-      <div className="bg-slate-900 border border-slate-700 sm:rounded-2xl w-full max-w-5xl h-[100dvh] sm:h-[92vh] flex flex-col shadow-2xl overflow-hidden text-slate-100">
+  const toolButtons: Array<{ id: ToolType; label: string; icon: React.ReactNode }> = [
+    { id: 'brush', label: 'قلم', icon: <Pencil className="w-3.5 h-3.5" /> },
+    { id: 'highlighter', label: 'هايلايتر', icon: <Highlighter className="w-3.5 h-3.5" /> },
+    { id: 'arrow', label: 'سهم', icon: <ArrowUpRight className="w-3.5 h-3.5" /> },
+    { id: 'double_arrow', label: 'مزدوج', icon: <ArrowLeftRight className="w-3.5 h-3.5" /> },
+    { id: 'circle', label: 'دائرة', icon: <Circle className="w-3.5 h-3.5" /> },
+    { id: 'ellipse', label: 'بيضاوي', icon: <Circle className="w-3.5 h-3.5 scale-x-125" /> },
+    { id: 'rect', label: 'مربع', icon: <Square className="w-3.5 h-3.5" /> },
+    { id: 'cloud', label: 'سحابة', icon: <Cloud className="w-3.5 h-3.5" /> },
+    { id: 'check_mark', label: 'صح', icon: <CheckCircle2 className="w-3.5 h-3.5" /> },
+    { id: 'cross_mark', label: 'خطأ', icon: <XCircle className="w-3.5 h-3.5" /> },
+    { id: 'stamp_badge', label: 'ختم', icon: <Stamp className="w-3.5 h-3.5" /> },
+    { id: 'text', label: 'نص', icon: <Type className="w-3.5 h-3.5" /> },
+  ];
 
-        {/* Top Header Bar */}
-        <div className="flex items-center justify-between px-3 sm:px-6 py-2.5 sm:py-3.5 border-b border-slate-800 bg-slate-950 gap-2">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400 shrink-0">
-              <Pencil className="w-4 h-4" />
-            </div>
-            <div className="min-w-0">
-              <h3 className="font-bold text-sm sm:text-base text-white truncate">
-                التعليم والرسم على الصورة
-              </h3>
-              <p className="text-[11px] text-slate-400 hidden sm:block">
-                استخدم الأسهم والدوائر والقلم لتوضيح الملاحظة على الصورة
-              </p>
-            </div>
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-xs p-0 sm:p-4">
+      <div className="bg-[#0F1623] border border-slate-800 sm:rounded-lg w-full max-w-5xl h-[100dvh] sm:h-[90vh] flex flex-col shadow-2xl overflow-hidden text-slate-100">
+        {/* Clean Compact Header */}
+        <div className="flex items-center justify-between px-3 sm:px-5 py-2.5 border-b border-slate-800 bg-[#0B0F17] gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <Pencil className="w-4 h-4 text-blue-400 shrink-0" />
+            <h3 className="font-semibold text-sm text-slate-100 truncate">الرسم والتعليق الهندسي على الصورة</h3>
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
             <button
+              type="button"
+              onClick={() => setZoom(z => Math.max(0.75, Number((z - 0.25).toFixed(2))))}
+              className="w-9 h-9 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center"
+              title="تصغير"
+            >
+              <ZoomOut className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setZoom(z => Math.min(3, Number((z + 0.25).toFixed(2))))}
+              className="w-9 h-9 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center"
+              title="تكبير"
+            >
+              <ZoomIn className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
               onClick={handleUndo}
               disabled={actions.length === 0}
-              className="min-h-[38px] px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-200 text-xs font-bold flex items-center gap-1 transition-colors"
+              className="w-9 h-9 sm:w-auto sm:px-2.5 rounded-md bg-slate-800 hover:bg-slate-700 disabled:opacity-35 text-slate-200 text-xs font-semibold flex items-center justify-center gap-1"
               title="تراجع"
             >
               <RotateCcw className="w-4 h-4" />
               <span className="hidden sm:inline">تراجع</span>
             </button>
             <button
-              onClick={handleClear}
-              disabled={actions.length === 0}
-              className="min-h-[38px] px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-red-950/60 text-red-400 hover:text-red-300 disabled:opacity-40 text-xs font-bold flex items-center gap-1 transition-colors"
-              title="مسح التعديلات"
+              type="button"
+              onClick={handleRedo}
+              disabled={redoStack.length === 0}
+              className="w-9 h-9 sm:w-auto sm:px-2.5 rounded-md bg-slate-800 hover:bg-slate-700 disabled:opacity-35 text-slate-200 text-xs font-semibold flex items-center justify-center gap-1"
+              title="إعادة"
             >
-              <Trash2 className="w-4 h-4" />
-              <span className="hidden sm:inline">مسح الكل</span>
+              <RotateCw className="w-4 h-4" />
+              <span className="hidden sm:inline">إعادة</span>
             </button>
             <button
-              onClick={onClose}
-              className="w-9 h-9 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white flex items-center justify-center transition-colors"
+              type="button"
+              onClick={handleClear}
+              disabled={actions.length === 0}
+              className="w-9 h-9 sm:w-auto sm:px-2.5 rounded-md bg-slate-800 hover:bg-rose-950/60 text-rose-400 disabled:opacity-35 text-xs font-semibold flex items-center justify-center gap-1"
+              title="مسح"
             >
-              <X className="w-5 h-5" />
+              <Trash2 className="w-4 h-4" />
+              <span className="hidden sm:inline">مسح</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                flushMarkupDraft();
+                onClose();
+              }}
+              className="w-9 h-9 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center"
+              aria-label="Close"
+            >
+              <X className="w-4 h-4" />
             </button>
           </div>
         </div>
 
-        {/* Toolbar Bar - horizontal scrollable on phones */}
-        <div className="flex flex-wrap items-center justify-between gap-2 px-3 sm:px-6 py-2 bg-slate-900 border-b border-slate-800 text-xs">
-          {/* Tool selectors */}
-          <div className="flex items-center gap-1 bg-slate-950 p-1 rounded-xl border border-slate-800 overflow-x-auto max-w-full">
-            <button
-              onClick={() => setActiveTool('arrow')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-all ${
-                activeTool === 'arrow' ? 'bg-amber-500 text-slate-950 font-bold shadow' : 'text-slate-300 hover:bg-slate-800'
-              }`}
-            >
-              <ArrowUpRight className="w-4 h-4" />
-              <span>سهم تأشير</span>
-            </button>
-            <button
-              onClick={() => setActiveTool('circle')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-all ${
-                activeTool === 'circle' ? 'bg-amber-500 text-slate-950 font-bold shadow' : 'text-slate-300 hover:bg-slate-800'
-              }`}
-            >
-              <Circle className="w-4 h-4" />
-              <span>دائرة تحديد</span>
-            </button>
-            <button
-              onClick={() => setActiveTool('rect')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-all ${
-                activeTool === 'rect' ? 'bg-amber-500 text-slate-950 font-bold shadow' : 'text-slate-300 hover:bg-slate-800'
-              }`}
-            >
-              <Square className="w-4 h-4" />
-              <span>مربع</span>
-            </button>
-            <button
-              onClick={() => setActiveTool('brush')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-all ${
-                activeTool === 'brush' ? 'bg-amber-500 text-slate-950 font-bold shadow' : 'text-slate-300 hover:bg-slate-800'
-              }`}
-            >
-              <Pencil className="w-4 h-4" />
-              <span>رسم يدوي</span>
-            </button>
-            <button
-              onClick={() => setActiveTool('cloud')}
-              className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg transition-all ${
-                activeTool === 'cloud' ? 'bg-amber-500 text-slate-950 font-bold shadow' : 'text-slate-300 hover:bg-slate-800'
-              }`}
-              title="سحابة مراجعة هندسية"
-            >
-              <Cloud className="w-4 h-4" />
-              <span>سحابة مراجعة</span>
-            </button>
-            <button
-              onClick={() => setActiveTool('measure')}
-              className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg transition-all ${
-                activeTool === 'measure' ? 'bg-amber-500 text-slate-950 font-bold shadow' : 'text-slate-300 hover:bg-slate-800'
-              }`}
-              title="خط قياس المسافات"
-            >
-              <Ruler className="w-4 h-4" />
-              <span>خط قياس</span>
-            </button>
-            <button
-              onClick={() => setActiveTool('text')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-all ${
-                activeTool === 'text' ? 'bg-amber-500 text-slate-950 font-bold shadow' : 'text-slate-300 hover:bg-slate-800'
-              }`}
-            >
-              <Type className="w-4 h-4" />
-              <span>نص توضيحي</span>
-            </button>
-            <button
-              onClick={() => setActiveTool('stamp')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-all ${
-                activeTool === 'stamp' ? 'bg-amber-500 text-slate-950 font-bold shadow' : 'text-slate-300 hover:bg-slate-800'
-              }`}
-            >
-              <AlertTriangle className="w-4 h-4 text-red-500" />
-              <span>ختم تحذير</span>
-            </button>
+        {/* Expanded CAD Photo Markup Toolbar */}
+        <div className="flex flex-wrap items-center justify-between gap-2 px-3 sm:px-5 py-2 bg-[#0F1623] border-b border-slate-800 text-xs">
+          <div className="flex items-center gap-1 bg-[#090D16] p-1 rounded-md border border-slate-800 overflow-x-auto max-w-full">
+            {toolButtons.map(tb => (
+              <button
+                key={tb.id}
+                type="button"
+                onClick={() => setActiveTool(tb.id)}
+                className={`min-h-[36px] flex items-center gap-1 px-2.5 py-1 rounded-md whitespace-nowrap transition-colors ${
+                  activeTool === tb.id
+                    ? 'bg-blue-600 text-white font-semibold'
+                    : 'text-slate-300 hover:bg-slate-800'
+                }`}
+              >
+                {tb.icon}
+                <span>{tb.label}</span>
+              </button>
+            ))}
           </div>
 
-          {/* Color palette */}
-          <div className="flex items-center gap-2">
-            <span className="text-xs text-slate-400">اللون:</span>
-            <div className="flex items-center gap-1.5 bg-slate-950 p-1.5 rounded-xl border border-slate-800">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex items-center gap-1.5 bg-[#090D16] px-2.5 py-1.5 rounded-md border border-slate-800">
               {colors.map(c => (
                 <button
                   key={c.value}
+                  type="button"
                   onClick={() => setSelectedColor(c.value)}
-                  className={`w-6 h-6 rounded-full border transition-transform ${
-                    selectedColor === c.value ? 'scale-115 ring-2 ring-amber-400 border-white' : 'border-transparent hover:scale-105'
+                  className={`w-5 h-5 rounded-full border transition-transform ${
+                    selectedColor === c.value ? 'scale-110 ring-2 ring-blue-400 border-white' : 'border-slate-600'
                   }`}
                   style={{ backgroundColor: c.value }}
                   title={c.name}
                 />
               ))}
             </div>
-          </div>
 
-          {/* Stroke thickness */}
-          <div className="flex items-center gap-2">
-            <span className="text-xs text-slate-400">سُمك الخط:</span>
-            <div className="flex items-center gap-1 bg-slate-950 p-1 rounded-xl border border-slate-800">
-              {[2, 4, 8].map(size => (
-                <button
-                  key={size}
-                  onClick={() => setStrokeWidth(size)}
-                  className={`px-2.5 py-1 rounded text-xs transition-colors ${
-                    strokeWidth === size ? 'bg-slate-700 text-white font-bold' : 'text-slate-400 hover:text-white'
-                  }`}
-                >
-                  {size === 2 ? 'رفيع' : size === 4 ? 'متوسط' : 'عريض'}
-                </button>
-              ))}
+            <div className="flex items-center gap-2 bg-[#090D16] px-2.5 py-1.5 rounded-md border border-slate-800">
+              <span className="text-slate-400 text-[11px]">السُمك:</span>
+              <input
+                type="range"
+                min={1}
+                max={14}
+                step={1}
+                value={strokeWidth}
+                onChange={e => setStrokeWidth(Number(e.target.value))}
+                className="w-20 accent-blue-600 cursor-pointer"
+              />
+              <span className="font-code text-blue-400 w-7 text-end tabular-nums text-[11px]">
+                {strokeWidth}px
+              </span>
             </div>
-          </div>
 
-          {/* Text input if text tool active */}
-          {activeTool === 'text' && (
-            <div className="flex items-center gap-2">
-              <span className="text-xs text-slate-400">النص:</span>
+            <div className="flex items-center gap-1.5 bg-[#090D16] px-2.5 py-1.5 rounded-md border border-slate-800">
+              <span className="text-slate-400 text-[11px]">الوضوح:</span>
+              <input
+                type="range"
+                min={25}
+                max={100}
+                step={5}
+                value={Math.round(markupOpacity * 100)}
+                onChange={e => setMarkupOpacity(Number(e.target.value) / 100)}
+                className="w-16 accent-blue-600 cursor-pointer"
+              />
+              <span className="font-code text-slate-300 w-8 text-end tabular-nums text-[11px]">
+                {Math.round(markupOpacity * 100)}%
+              </span>
+            </div>
+
+            {(activeTool === 'text' || activeTool === 'stamp_badge') && (
               <input
                 type="text"
                 value={textInput}
                 onChange={e => setTextInput(e.target.value)}
-                placeholder="أدخل النص المراد كتابته ثم انقر على الصورة"
-                className="bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1 text-xs text-white focus:outline-none focus:border-amber-500 w-48"
+                placeholder={activeTool === 'stamp_badge' ? 'نص الختم...' : 'النص...'}
+                className="bg-[#090D16] border border-blue-500/60 rounded-md px-2.5 py-1.5 text-xs text-slate-100 focus:outline-none focus:border-blue-400 w-36"
               />
-            </div>
-          )}
+            )}
+          </div>
         </div>
 
-        {/* Canvas Display Viewport */}
-        <div 
-          ref={containerRef}
-          className="flex-1 bg-slate-950 overflow-auto flex items-center justify-center p-4 relative select-none"
-        >
-          <div 
-            className="relative border border-slate-800 rounded-lg shadow-2xl overflow-hidden max-h-full max-w-full"
+        {/* Drawing Canvas */}
+        <div className="flex-1 bg-[#090D16] overflow-auto flex items-center justify-center p-3 sm:p-4 relative select-none">
+          <div
+            className="relative rounded-md shadow-2xl overflow-hidden origin-center transition-transform duration-100"
             style={{
               aspectRatio: `${naturalSize.width} / ${naturalSize.height}`,
+              transform: `scale(${zoom})`,
             }}
           >
-            {/* Background Image */}
-            <img
-              src={imageUrl}
-              alt="Site Snag Preview"
-              className="max-h-[62vh] object-contain block pointer-events-none"
-            />
-            
-            {/* Drawing Canvas Overlay (Pointer Events + touch-none for smooth finger & mouse drawing) */}
+            {imageUrl?.trim() ? (
+              <img
+                src={imageUrl}
+                alt="Site Photo"
+                className="max-h-[60dvh] object-contain block pointer-events-none"
+              />
+            ) : null}
             <canvas
               ref={canvasRef}
               width={naturalSize.width}
@@ -595,35 +756,36 @@ export const ImageMarkupModal: React.FC<ImageMarkupModalProps> = ({
           </div>
         </div>
 
-        {/* Bottom Bar: Photo Caption & Save */}
-        <div className="px-3 sm:px-6 py-3 bg-slate-950 border-t border-slate-800 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-2.5">
-          <div className="flex-1 w-full">
-            <input
-              type="text"
-              value={caption}
-              onChange={e => setCaption(e.target.value)}
-              placeholder="أضف تعليقاً تحت الصورة (اختياري)..."
-              className="w-full min-h-[42px] bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-amber-500 transition-colors"
-            />
-          </div>
-
+        {/* Bottom Caption & Save */}
+        <div className="px-3 sm:px-5 py-3 bg-[#0B0F17] border-t border-slate-800 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
+          <input
+            type="text"
+            value={caption}
+            onChange={e => setCaption(e.target.value)}
+            placeholder="تعليق الصورة (اختياري)..."
+            className="flex-1 min-h-[44px] bg-[#0F1623] border border-slate-700 rounded-md px-3.5 py-2 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-blue-500"
+          />
           <div className="flex items-center gap-2 justify-end">
             <button
-              onClick={onClose}
-              className="min-h-[44px] px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm font-bold transition-colors"
+              type="button"
+              onClick={() => {
+                flushMarkupDraft();
+                onClose();
+              }}
+              className="min-h-[44px] px-4 py-2 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold"
             >
               إلغاء
             </button>
             <button
+              type="button"
               onClick={handleSaveAnnotatedImage}
-              className="flex-1 md:flex-none min-h-[44px] px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-sm flex items-center justify-center gap-2 shadow-lg transition-all"
+              className="flex-1 sm:flex-none min-h-[44px] px-5 py-2 rounded-md bg-blue-600 hover:bg-blue-500 text-white font-semibold text-xs flex items-center justify-center gap-2 shadow-sm"
             >
               <Check className="w-4 h-4" />
-              <span>حفظ التحديد على الصورة</span>
+              <span>حفظ الصورة</span>
             </button>
           </div>
         </div>
-
       </div>
     </div>
   );

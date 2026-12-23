@@ -37,20 +37,20 @@ export class ErrorBoundary extends React.Component<
       const isAr = (this.props.language || 'ar') === 'ar';
       return (
         <div
-          className="min-h-[240px] flex flex-col items-center justify-center p-6 bg-white border border-rose-200 rounded-2xl m-4 text-center shadow-sm"
+          className="min-h-[240px] flex flex-col items-center justify-center p-6 bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-slate-800 rounded-lg m-4 text-center shadow-sm"
           dir={isAr ? 'rtl' : 'ltr'}
         >
-          <div className="w-12 h-12 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center mb-3">
+          <div className="w-12 h-12 rounded-lg bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-800 flex items-center justify-center mb-3">
             <AlertTriangle className="w-6 h-6" />
           </div>
-          <h3 className="text-base font-black text-slate-900 mb-1">
+          <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100 mb-1">
             {isAr ? 'تعذر إتمام العملية السحابية' : 'Cloud Operation Interrupted'}
           </h3>
-          <p className="text-xs text-slate-600 max-w-md mb-4 break-words">{this.state.message}</p>
+          <p className="text-xs text-slate-600 dark:text-slate-400 max-w-md mb-4 break-words">{this.state.message}</p>
           <button
             type="button"
             onClick={() => this.setState({ hasError: false, message: '' })}
-            className="px-4 py-2 rounded-xl bg-[#0f2237] hover:bg-slate-800 text-white text-xs font-bold flex items-center gap-2"
+            className="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold flex items-center gap-2 transition-colors"
           >
             <RefreshCw className="w-4 h-4" />
             <span>{isAr ? 'إعادة المحاولة' : 'Try Again'}</span>

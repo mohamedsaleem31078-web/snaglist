@@ -110,30 +110,35 @@ export const ToolbarCustomizerModal: React.FC<ToolbarCustomizerModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl max-w-lg w-full shadow-2xl border border-slate-300 overflow-hidden flex flex-col font-sans">
+    <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4" dir={isAr ? 'rtl' : 'ltr'}>
+      <div className="bg-white dark:bg-[#0F1623] rounded-lg max-w-lg w-full shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col font-sans text-slate-900 dark:text-slate-100">
         
         {/* Header */}
-        <div className="p-4 bg-slate-900 text-white flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Sliders className="w-5 h-5 text-amber-400" />
+        <div className="px-5 py-3 bg-slate-50 dark:bg-[#0B0F17] text-slate-900 dark:text-slate-100 flex items-center justify-between border-b border-slate-200 dark:border-slate-800">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-md bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800/60 flex items-center justify-center text-blue-600 dark:text-blue-400">
+              <Sliders className="w-4 h-4" />
+            </div>
             <div>
-              <h3 className="font-bold text-sm">
+              <h3 className="font-semibold text-sm text-slate-900 dark:text-slate-100">
                 {isAr ? 'تخصيص وترتيب أزرار شريط التحكم' : 'Customize Toolbar Buttons'}
               </h3>
-              <p className="text-[10px] text-slate-400">
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
                 {isAr ? 'إظهار أو إخفاء أي زر وإعادة ترتيب مكانه لمنع زحمة الشاشة' : 'Show, hide or reorder buttons to avoid clutter'}
               </p>
             </div>
           </div>
 
-          <button onClick={onClose} className="p-1 rounded hover:bg-slate-800 text-slate-400 hover:text-white">
-            <X className="w-5 h-5" />
+          <button
+            onClick={onClose}
+            className="p-1.5 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400"
+          >
+            <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* List of Buttons */}
-        <div className="p-4 space-y-2.5 max-h-[60vh] overflow-y-auto">
+        <div className="p-4 space-y-2 max-h-[60vh] overflow-y-auto bg-[#F8FAFC] dark:bg-[#090D16]">
           {currentOrder.map((btnKey, idx) => {
             const def = BUTTON_DEFINITIONS[btnKey] || { labelAr: btnKey, labelEn: btnKey, icon: CheckSquare };
             const visible = isVisible(btnKey);
@@ -142,50 +147,47 @@ export const ToolbarCustomizerModal: React.FC<ToolbarCustomizerModalProps> = ({
             return (
               <div
                 key={btnKey}
-                className={`flex items-center justify-between p-3 rounded-xl border transition-all ${
+                className={`flex items-center justify-between p-3 rounded-lg border transition-colors ${
                   visible
-                    ? 'bg-slate-50 border-slate-200 text-slate-900'
-                    : 'bg-slate-100/60 border-slate-200/60 text-slate-400 line-through'
+                    ? 'bg-white dark:bg-[#0F1623] border-slate-200 dark:border-slate-800 text-slate-900 dark:text-slate-100'
+                    : 'bg-slate-100/70 dark:bg-slate-900/50 border-slate-200 dark:border-slate-800/60 text-slate-400 line-through'
                 }`}
               >
                 <div className="flex items-center gap-3">
-                  <span className="w-6 h-6 rounded-full bg-slate-200 text-slate-700 text-xs font-mono font-bold flex items-center justify-center">
+                  <span className="w-6 h-6 rounded-md bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs font-code font-semibold flex items-center justify-center tabular-nums">
                     {idx + 1}
                   </span>
-                  <Icon className={`w-4 h-4 ${visible ? 'text-amber-600' : 'text-slate-400'}`} />
+                  <Icon className={`w-4 h-4 ${visible ? 'text-blue-600 dark:text-blue-400' : 'text-slate-400'}`} />
                   <span className="font-semibold text-xs">
                     {isAr ? def.labelAr : def.labelEn}
                   </span>
                 </div>
 
                 <div className="flex items-center gap-1.5">
-                  {/* Up */}
                   <button
                     onClick={() => handleMove(idx, 'up')}
                     disabled={idx === 0}
-                    className="p-1.5 rounded hover:bg-slate-200 disabled:opacity-20 text-slate-600"
+                    className="p-1.5 rounded-md hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-20 text-slate-600 dark:text-slate-300"
                     title={isAr ? 'تحريك لأعلى' : 'Move Up'}
                   >
                     <ArrowUp className="w-3.5 h-3.5" />
                   </button>
 
-                  {/* Down */}
                   <button
                     onClick={() => handleMove(idx, 'down')}
                     disabled={idx === currentOrder.length - 1}
-                    className="p-1.5 rounded hover:bg-slate-200 disabled:opacity-20 text-slate-600"
+                    className="p-1.5 rounded-md hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-20 text-slate-600 dark:text-slate-300"
                     title={isAr ? 'تحريك لأسفل' : 'Move Down'}
                   >
                     <ArrowDown className="w-3.5 h-3.5" />
                   </button>
 
-                  {/* Visibility Toggle */}
                   <button
                     onClick={() => handleToggleVisibility(btnKey)}
-                    className={`px-2.5 py-1 rounded-lg text-xs font-bold flex items-center gap-1 transition-colors ${
+                    className={`px-2.5 py-1 rounded-md text-xs font-semibold flex items-center gap-1 transition-colors border ${
                       visible
-                        ? 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200'
-                        : 'bg-slate-200 text-slate-600 hover:bg-slate-300'
+                        ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800/60 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/60'
+                        : 'bg-slate-100 dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-800'
                     }`}
                   >
                     {visible ? <Eye className="w-3 h-3" /> : <EyeOff className="w-3 h-3" />}
@@ -198,10 +200,10 @@ export const ToolbarCustomizerModal: React.FC<ToolbarCustomizerModalProps> = ({
         </div>
 
         {/* Footer Actions */}
-        <div className="p-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between text-xs">
+        <div className="px-5 py-3 bg-slate-50 dark:bg-[#0B0F17] border-t border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs">
           <button
             onClick={handleResetDefaults}
-            className="text-slate-500 hover:text-slate-800 font-medium flex items-center gap-1"
+            className="text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 font-medium flex items-center gap-1.5"
           >
             <RotateCcw className="w-3.5 h-3.5" />
             <span>{isAr ? 'استعادة الترتيب الافتراضي' : 'Reset Defaults'}</span>
@@ -209,7 +211,7 @@ export const ToolbarCustomizerModal: React.FC<ToolbarCustomizerModalProps> = ({
 
           <button
             onClick={onClose}
-            className="px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs shadow-xs"
+            className="px-4 py-2 rounded-md bg-blue-600 hover:bg-blue-500 text-white font-semibold text-xs transition-colors"
           >
             {isAr ? 'حفظ وتطبيق' : 'Save & Apply'}
           </button>

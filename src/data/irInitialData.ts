@@ -128,7 +128,7 @@ export const INITIAL_IR_MASTERS: IRMaster[] = [
         items: [
           {
             id: 'ph-025-1',
-            url: '/assets/aistudio/blueprint_gem_plaza.png',
+            url: '/assets/aistudio/______e3f46fda.jfif',
             caption: 'موقع فحص بلاطات رخام التريستا بساحة البلازا — القطاع P14',
           },
         ],

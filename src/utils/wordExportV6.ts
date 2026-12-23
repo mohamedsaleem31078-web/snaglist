@@ -24,7 +24,9 @@ import {
   Observation,
   ProjectMetadata,
 } from '../types';
-import { getStatusLabel, resolveImageAsDataUrl } from './helpers';
+import { getStatusLabel, resolveImageAsDataUrl, selectObservationPhotosForPrint } from './helpers';
+import { filterObservations, partitionObservations, type ObservationGroupBy } from './observationFilters';
+import { isObservationOverdue } from './slaTracker';
 
 function triggerDocxDownload(blob: Blob, filename: string) {
   const safeName = filename.endsWith('.docx') ? filename : `${filename}.docx`;
@@ -58,12 +60,13 @@ async function dataUrlToUint8Array(src: string, maxDim = 800): Promise<{ bytes: 
   }
 }
 
-async function buildOfficialHeaderTable(includeLogos = true): Promise<Table | null> {
+async function buildOfficialHeaderTable(
+  includeLogos = true,
+  logoUrl?: string,
+  titleText = 'Grand Egyptian Museum — Site Management'
+): Promise<Table | null> {
   if (!includeLogos) return null;
-  const [gem, hill] = await Promise.all([
-    dataUrlToUint8Array('/assets/aistudio/gem_official_logo.jpg', 320),
-    dataUrlToUint8Array('/assets/aistudio/hill_ehaf_official_logo.jpg', 280),
-  ]);
+  const gem = await dataUrlToUint8Array(logoUrl || '/assets/aistudio/gem_official_logo.jpg', 320);
 
   return new Table({
     width: { size: 100, type: WidthType.PERCENTAGE },
@@ -79,7 +82,7 @@ async function buildOfficialHeaderTable(includeLogos = true): Promise<Table | nu
       new TableRow({
         children: [
           new TableCell({
-            width: { size: 50, type: WidthType.PERCENTAGE },
+            width: { size: 40, type: WidthType.PERCENTAGE },
             children: [
               new Paragraph({
                 alignment: AlignmentType.LEFT,
@@ -96,19 +99,13 @@ async function buildOfficialHeaderTable(includeLogos = true): Promise<Table | nu
             ],
           }),
           new TableCell({
-            width: { size: 50, type: WidthType.PERCENTAGE },
+            width: { size: 60, type: WidthType.PERCENTAGE },
             children: [
               new Paragraph({
                 alignment: AlignmentType.RIGHT,
-                children: hill
-                  ? [
-                      new ImageRun({
-                        data: hill.bytes,
-                        transformation: { width: 140, height: 34 },
-                        type: hill.type,
-                      }),
-                    ]
-                  : [new TextRun({ text: 'Hill / EHAF', bold: true })],
+                children: [
+                  new TextRun({ text: titleText, bold: true, size: 20, color: '0F2237', font: 'Cairo' }),
+                ],
               }),
             ],
           }),
@@ -424,23 +421,37 @@ export async function exportObservationsToDocx(
   observations: Observation[],
   disciplines: Discipline[],
   project?: ProjectMetadata,
-  language: 'ar' | 'en' = 'ar'
+  language: 'ar' | 'en' = 'ar',
+  options?: { photoMode?: 'first' | 'all'; groupBy?: ObservationGroupBy; onlyOverdue?: boolean }
 ): Promise<void> {
   const isAr = language === 'ar';
+  const photoMode: 'first' | 'all' = options?.photoMode || 'first';
+  const groupBy: ObservationGroupBy = options?.groupBy || 'none';
+  const onlyOverdue = Boolean(options?.onlyOverdue);
+  const filteredObs = onlyOverdue
+    ? filterObservations(observations, { onlyOverdue: true })
+    : observations;
+  const partitions = partitionObservations(filteredObs, groupBy, disciplines, language);
   const discMap = new Map(disciplines.map((d) => [d.id, d]));
-  const hdr = await buildOfficialHeaderTable(true);
+  const hdr = await buildOfficialHeaderTable(
+    true,
+    project?.logoUrl,
+    isAr ? project?.projectNameAr || 'المتحف المصري الكبير' : project?.projectNameEn || 'Grand Egyptian Museum'
+  );
 
   const tableRows: TableRow[] = [
     new TableRow({
       tableHeader: true,
       children: [
-        isAr ? 'الرقم' : 'Serial',
-        isAr ? 'التخصص' : 'Discipline',
+        isAr ? 'م' : '#',
+        isAr ? 'ID' : 'Serial',
+        isAr ? 'البند' : 'Discipline',
+        isAr ? 'نوع البند' : 'Sub-Discipline',
         isAr ? 'الموقع' : 'Zone',
-        isAr ? 'وصف الملاحظة' : 'Observation Description',
+        isAr ? 'الوصف' : 'Description',
+        isAr ? 'الصور' : 'Photos',
         isAr ? 'الحالة' : 'Status',
-        isAr ? 'التاريخ' : 'Date',
-        isAr ? 'الصورة' : 'Photo',
+        isAr ? 'تاريخ الرصد / الإغلاق' : 'Dates',
       ].map(
         (h) =>
           new TableCell({
@@ -449,7 +460,7 @@ export async function exportObservationsToDocx(
               new Paragraph({
                 alignment: AlignmentType.CENTER,
                 bidirectional: isAr,
-                children: [new TextRun({ text: h, bold: true, color: 'FFFFFF', size: 19, font: 'Cairo' })],
+                children: [new TextRun({ text: h, bold: true, color: 'FFFFFF', size: 18, font: 'Cairo' })],
               }),
             ],
           })
@@ -457,72 +468,151 @@ export async function exportObservationsToDocx(
     }),
   ];
 
-  for (let i = 0; i < observations.length; i++) {
-    const obs = observations[i];
-    const disc = discMap.get(obs.disciplineId);
-    const st = getStatusLabel(obs.status);
-    const firstPhoto = obs.photos?.[0];
-    const img = firstPhoto
-      ? await dataUrlToUint8Array(firstPhoto.markedUpUrl || firstPhoto.annotatedUrl || firstPhoto.originalUrl, 360)
-      : null;
+  let runningIdx = 0;
+  for (const group of partitions) {
+    if (groupBy !== 'none' && group.items.length > 0) {
+      tableRows.push(
+        new TableRow({
+          children: [
+            new TableCell({
+              columnSpan: 9,
+              shading: { fill: 'E2E8F0' },
+              children: [
+                new Paragraph({
+                  alignment: isAr ? AlignmentType.RIGHT : AlignmentType.LEFT,
+                  bidirectional: isAr,
+                  children: [
+                    new TextRun({
+                      text: `${group.label} (${group.items.length})`,
+                      bold: true,
+                      size: 19,
+                      color: '0F2237',
+                      font: 'Cairo',
+                    }),
+                  ],
+                }),
+              ],
+            }),
+          ],
+        })
+      );
+    }
 
-    tableRows.push(
-      new TableRow({
-        children: [
-          new TableCell({
-            children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: obs.serialNumber, bold: true, size: 18 })] })],
-          }),
-          new TableCell({
-            children: [
+    for (const obs of group.items) {
+      runningIdx += 1;
+      const disc = discMap.get(obs.disciplineId);
+      const st = getStatusLabel(obs.status);
+      const overdue = isObservationOverdue(obs);
+      const orderedPhotos = selectObservationPhotosForPrint(obs.photos, photoMode);
+      const selectedPhotos = orderedPhotos.map((ph) => ({
+        photo: ph,
+        stageLabelAr: ph.stage === 'after' ? 'بعد التلافي:' : ph.stage === 'reopen' ? 'إعادة فتح:' : 'قبل التلافي:',
+        stageLabelEn: ph.stage === 'after' ? 'After:' : ph.stage === 'reopen' ? 'Re-open:' : 'Before:',
+        colorHex: ph.stage === 'after' ? '047857' : ph.stage === 'reopen' ? 'C2410C' : 'B45309',
+      }));
+
+      const photoParagraphs: Paragraph[] = [];
+      if (selectedPhotos.length > 0) {
+        for (let sIdx = 0; sIdx < selectedPhotos.length; sIdx++) {
+          const entry = selectedPhotos[sIdx];
+          const imgBytes = await dataUrlToUint8Array(entry.photo.markedUpUrl || entry.photo.annotatedUrl || entry.photo.originalUrl, 340);
+          if (!imgBytes) continue;
+          if (selectedPhotos.length > 1 || entry.photo.stage === 'after' || entry.photo.stage === 'reopen') {
+            photoParagraphs.push(
               new Paragraph({
                 alignment: AlignmentType.CENTER,
                 bidirectional: isAr,
-                children: [new TextRun({ text: disc ? (isAr ? disc.nameAr : disc.nameEn) : obs.disciplineId, size: 18, font: 'Cairo' })],
-              }),
-            ],
-          }),
-          new TableCell({
-            children: [new Paragraph({ alignment: isAr ? AlignmentType.RIGHT : AlignmentType.LEFT, bidirectional: isAr, children: [new TextRun({ text: obs.locationZone || '', size: 18, font: 'Cairo' })] })],
-          }),
-          new TableCell({
-            children: [
-              new Paragraph({
-                alignment: isAr ? AlignmentType.RIGHT : AlignmentType.LEFT,
-                bidirectional: isAr,
-                children: [new TextRun({ text: `${obs.title}${obs.description ? `\n${obs.description}` : ''}`, size: 18, font: 'Cairo' })],
-              }),
-            ],
-          }),
-          new TableCell({
-            children: [new Paragraph({ alignment: AlignmentType.CENTER, bidirectional: isAr, children: [new TextRun({ text: isAr ? st.textAr : st.textEn, bold: true, size: 18, font: 'Cairo' })] })],
-          }),
-          new TableCell({
-            children: [
-              new Paragraph({
-                alignment: AlignmentType.CENTER,
-                children: [new TextRun({ text: `${obs.createdAt || '-'}${obs.closedAt ? `\n${obs.closedAt}` : ''}`, size: 17 })],
-              }),
-            ],
-          }),
-          new TableCell({
-            children: [
-              new Paragraph({
-                alignment: AlignmentType.CENTER,
-                children: img
-                  ? [
-                      new ImageRun({
-                        data: img.bytes,
-                        transformation: { width: 115, height: 80 },
-                        type: img.type,
-                      }),
-                    ]
-                  : [new TextRun({ text: '-' })],
-              }),
-            ],
-          }),
-        ],
-      })
-    );
+                spacing: { before: sIdx > 0 ? 60 : 0 },
+                children: [
+                  new TextRun({ text: isAr ? entry.stageLabelAr : entry.stageLabelEn, bold: true, size: 14, color: entry.colorHex, font: 'Cairo' }),
+                ],
+              })
+            );
+          }
+          photoParagraphs.push(
+            new Paragraph({
+              alignment: AlignmentType.CENTER,
+              children: [
+                new ImageRun({
+                  data: imgBytes.bytes,
+                  transformation: selectedPhotos.length > 1 ? { width: 94, height: 62 } : { width: 110, height: 76 },
+                  type: imgBytes.type,
+                }),
+              ],
+            })
+          );
+        }
+      }
+      if (photoParagraphs.length === 0) {
+        photoParagraphs.push(new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: '-' })] }));
+      }
+
+      const assigneeLine = obs.assignedTo || obs.contractor
+        ? `\n${isAr ? 'المسؤول:' : 'Assignee:'} ${obs.assignedTo || obs.contractor}`
+        : '';
+      const dueLine = obs.dueDate
+        ? `\n${isAr ? 'الاستحقاق:' : 'Due:'} ${obs.dueDate}${overdue ? (isAr ? ' (متأخرة)' : ' (OVERDUE)') : ''}`
+        : overdue
+        ? `\n${isAr ? 'متأخرة عن المهلة' : 'OVERDUE'}`
+        : '';
+
+      tableRows.push(
+        new TableRow({
+          children: [
+            new TableCell({
+              children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: String(runningIdx), bold: true, size: 17 })] })],
+            }),
+            new TableCell({
+              children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: obs.serialNumber, bold: true, size: 17 })] })],
+            }),
+            new TableCell({
+              children: [
+                new Paragraph({
+                  alignment: AlignmentType.CENTER,
+                  bidirectional: isAr,
+                  children: [new TextRun({ text: disc ? (isAr ? disc.nameAr : disc.nameEn) : obs.disciplineId, size: 17, font: 'Cairo' })],
+                }),
+              ],
+            }),
+            new TableCell({
+              children: [
+                new Paragraph({
+                  alignment: AlignmentType.CENTER,
+                  bidirectional: isAr,
+                  children: [new TextRun({ text: obs.subDiscipline || '-', size: 17, font: 'Cairo' })],
+                }),
+              ],
+            }),
+            new TableCell({
+              children: [new Paragraph({ alignment: isAr ? AlignmentType.RIGHT : AlignmentType.LEFT, bidirectional: isAr, children: [new TextRun({ text: obs.locationZone || '', size: 17, font: 'Cairo' })] })],
+            }),
+            new TableCell({
+              children: [
+                new Paragraph({
+                  alignment: isAr ? AlignmentType.RIGHT : AlignmentType.LEFT,
+                  bidirectional: isAr,
+                  children: [new TextRun({ text: `${obs.title}${obs.description ? `\n${obs.description}` : ''}${assigneeLine}`, size: 17, font: 'Cairo' })],
+                }),
+              ],
+            }),
+            new TableCell({
+              children: photoParagraphs,
+            }),
+            new TableCell({
+              children: [new Paragraph({ alignment: AlignmentType.CENTER, bidirectional: isAr, children: [new TextRun({ text: `${isAr ? st.textAr : st.textEn}${overdue ? (isAr ? '\n⚠ متأخرة' : '\n⚠ Overdue') : ''}`, bold: true, size: 17, color: overdue ? 'B91C1C' : '0F172A', font: 'Cairo' })] })],
+            }),
+            new TableCell({
+              children: [
+                new Paragraph({
+                  alignment: AlignmentType.CENTER,
+                  children: [new TextRun({ text: `${obs.createdAt || '-'}${obs.closedAt ? `\n${obs.closedAt}` : ''}${dueLine}`, size: 16 })],
+                }),
+              ],
+            }),
+          ],
+        })
+      );
+    }
   }
 
   const children: (Paragraph | Table)[] = [];
@@ -575,6 +665,136 @@ export async function exportObservationsToDocx(
 
   const blob = await Packer.toBlob(doc);
   triggerDocxDownload(blob, `GEM-Punch-List-${new Date().toISOString().slice(0, 10)}.docx`);
+}
+
+export async function exportAnnotatedPlanToDocx(
+  planDataUrl: string,
+  observations: Observation[],
+  disciplines: Discipline[],
+  project?: ProjectMetadata,
+  language: 'ar' | 'en' = 'ar'
+): Promise<void> {
+  const isAr = language === 'ar';
+  const discMap = new Map(disciplines.map((d) => [d.id, d]));
+  const hdr = await buildOfficialHeaderTable(
+    true,
+    project?.logoUrl,
+    isAr ? project?.projectNameAr || 'المتحف المصري الكبير' : project?.projectNameEn || 'Grand Egyptian Museum'
+  );
+  const planImg = await dataUrlToUint8Array(planDataUrl, 1600);
+
+  const children: (Paragraph | Table)[] = [];
+  if (hdr) children.push(hdr);
+
+  children.push(
+    new Paragraph({
+      alignment: AlignmentType.CENTER,
+      bidirectional: isAr,
+      spacing: { before: 140, after: 100 },
+      children: [
+        new TextRun({
+          text: isAr ? 'المخطط الهندسي الموقّع عليه الملاحظات (Annotated Master Plan)' : 'Annotated Master Site Plan',
+          bold: true,
+          size: 28,
+          color: '0F2237',
+          font: 'Cairo',
+        }),
+      ],
+    }),
+    new Paragraph({
+      alignment: AlignmentType.CENTER,
+      spacing: { after: 120 },
+      children: [
+        new TextRun({
+          text: `${project?.drawingNumber || ''} · ${observations.length} ${isAr ? 'ملاحظات موقعة' : 'Pinned Observations'}`,
+          size: 19,
+          color: '475569',
+        }),
+      ],
+    })
+  );
+
+  if (planImg) {
+    children.push(
+      new Paragraph({
+        alignment: AlignmentType.CENTER,
+        spacing: { after: 180 },
+        children: [
+          new ImageRun({
+            data: planImg.bytes,
+            transformation: { width: 700, height: 420 },
+            type: planImg.type,
+          }),
+        ],
+      })
+    );
+  }
+
+  const indexRows: TableRow[] = [
+    new TableRow({
+      tableHeader: true,
+      children: [
+        isAr ? 'م' : '#',
+        isAr ? 'ID' : 'ID',
+        isAr ? 'البند' : 'Discipline',
+        isAr ? 'نوع البند' : 'Sub-Discipline',
+        isAr ? 'الموقع' : 'Zone',
+        isAr ? 'الوصف' : 'Description',
+        isAr ? 'الحالة' : 'Status',
+      ].map(
+        (h) =>
+          new TableCell({
+            shading: { fill: '0F2237' },
+            children: [
+              new Paragraph({
+                alignment: AlignmentType.CENTER,
+                bidirectional: isAr,
+                children: [new TextRun({ text: h, bold: true, color: 'FFFFFF', size: 17, font: 'Cairo' })],
+              }),
+            ],
+          })
+      ),
+    }),
+    ...observations.map((obs, idx) => {
+      const d = discMap.get(obs.disciplineId);
+      const st = getStatusLabel(obs.status);
+      return new TableRow({
+        children: [
+          new TableCell({ children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: String(idx + 1), bold: true, size: 17 })] })] }),
+          new TableCell({ children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: obs.serialNumber, bold: true, size: 17 })] })] }),
+          new TableCell({ children: [new Paragraph({ alignment: AlignmentType.CENTER, bidirectional: isAr, children: [new TextRun({ text: d ? (isAr ? d.nameAr : d.nameEn) : obs.disciplineId, size: 17, font: 'Cairo' })] })] }),
+          new TableCell({ children: [new Paragraph({ alignment: AlignmentType.CENTER, bidirectional: isAr, children: [new TextRun({ text: obs.subDiscipline || '-', size: 17, font: 'Cairo' })] })] }),
+          new TableCell({ children: [new Paragraph({ alignment: AlignmentType.CENTER, bidirectional: isAr, children: [new TextRun({ text: obs.locationZone, size: 17, font: 'Cairo' })] })] }),
+          new TableCell({ children: [new Paragraph({ alignment: isAr ? AlignmentType.RIGHT : AlignmentType.LEFT, bidirectional: isAr, children: [new TextRun({ text: obs.title, size: 17, font: 'Cairo' })] })] }),
+          new TableCell({ children: [new Paragraph({ alignment: AlignmentType.CENTER, bidirectional: isAr, children: [new TextRun({ text: isAr ? st.textAr : st.textEn, bold: true, size: 17, font: 'Cairo' })] })] }),
+        ],
+      });
+    }),
+  ];
+
+  children.push(
+    new Table({
+      width: { size: 100, type: WidthType.PERCENTAGE },
+      rows: indexRows,
+    })
+  );
+
+  const doc = new Document({
+    sections: [
+      {
+        properties: {
+          page: {
+            size: { orientation: PageOrientation.LANDSCAPE },
+            margin: { top: 560, bottom: 560, left: 560, right: 560 },
+          },
+        },
+        children,
+      },
+    ],
+  });
+
+  const blob = await Packer.toBlob(doc);
+  triggerDocxDownload(blob, `GEM-Annotated-Plan-${new Date().toISOString().slice(0, 10)}.docx`);
 }
 
 export async function exportOfficialLetterToDocx(params: {
@@ -704,7 +924,7 @@ export async function exportIRFormToDocx(
         insideVertical: { style: BorderStyle.SINGLE, size: 6, color: '1E293B' },
       },
       rows: [
-        // Logos Row
+        // Logos Row: LEFT = GEM, CENTER = GIS only, RIGHT = Hill International / EHAF
         new TableRow({
           children: [
             new TableCell({
@@ -713,9 +933,9 @@ export async function exportIRFormToDocx(
                 new Paragraph({
                   alignment: AlignmentType.LEFT,
                   spacing: { before: 40, after: 40 },
-                  children: hill
-                    ? [new ImageRun({ data: hill.bytes, transformation: { width: 145, height: 32 }, type: hill.type })]
-                    : [new TextRun({ text: 'Hill International / EHAF', bold: true, size: 18 })],
+                  children: gem
+                    ? [new ImageRun({ data: gem.bytes, transformation: { width: 105, height: 44 }, type: gem.type })]
+                    : [new TextRun({ text: 'GRAND EGYPTIAN MUSEUM', bold: true, size: 18 })],
                 }),
               ],
             }),
@@ -724,10 +944,10 @@ export async function exportIRFormToDocx(
               children: [
                 new Paragraph({
                   alignment: AlignmentType.CENTER,
-                  spacing: { before: 40, after: 40 },
-                  children: gem
-                    ? [new ImageRun({ data: gem.bytes, transformation: { width: 105, height: 42 }, type: gem.type })]
-                    : [new TextRun({ text: 'GRAND EGYPTIAN MUSEUM', bold: true, size: 18 })],
+                  spacing: { before: 100, after: 60 },
+                  children: [
+                    new TextRun({ text: 'GIS', bold: true, size: 28, color: '0F2237', font: 'Calibri' }),
+                  ],
                 }),
               ],
             }),
@@ -736,11 +956,10 @@ export async function exportIRFormToDocx(
               children: [
                 new Paragraph({
                   alignment: AlignmentType.RIGHT,
-                  spacing: { before: 80, after: 40 },
-                  children: [
-                    new TextRun({ text: 'GIS   |   ', bold: true, size: 22, color: '1E293B', font: 'Calibri' }),
-                    new TextRun({ text: 'Savita CONSTRUCTION', bold: true, italics: true, size: 20, color: '0F2237', font: 'Calibri' }),
-                  ],
+                  spacing: { before: 40, after: 40 },
+                  children: hill
+                    ? [new ImageRun({ data: hill.bytes, transformation: { width: 145, height: 32 }, type: hill.type })]
+                    : [new TextRun({ text: 'Hill International / EHAF', bold: true, size: 18 })],
                 }),
               ],
             }),
@@ -1227,33 +1446,42 @@ export async function exportIRFormToDocx(
         })
       );
 
-      const slots = page.items.slice(0, 4);
+      const perPage = page.photosPerPage || (page.layoutCols ? page.layoutCols * 2 : 4);
+      const cols = perPage === 1 ? 1 : perPage === 2 || perPage === 4 ? 2 : perPage === 3 || perPage === 6 ? 3 : 4;
+      const slots = page.items.slice(0, perPage);
+      const imgW = cols === 1 ? 460 : cols === 2 ? 255 : cols === 3 ? 175 : 132;
+      const imgH = cols === 1 ? 300 : cols === 2 ? 190 : cols === 3 ? 135 : 105;
       const rows: TableRow[] = [];
-      for (let r = 0; r < slots.length; r += 2) {
-        const pair = [slots[r], slots[r + 1]];
+      for (let r = 0; r < slots.length; r += cols) {
+        const chunk = slots.slice(r, r + cols);
         const rowCells: TableCell[] = [];
-        for (const item of pair) {
+        for (let cIdx = 0; cIdx < cols; cIdx++) {
+          const item = chunk[cIdx];
           if (!item) {
-            rowCells.push(new TableCell({ width: { size: 50, type: WidthType.PERCENTAGE }, children: [new Paragraph('')] }));
+            rowCells.push(new TableCell({ width: { size: Math.floor(100 / cols), type: WidthType.PERCENTAGE }, children: [new Paragraph('')] }));
             continue;
           }
           const img = await dataUrlToUint8Array(item.url, 800);
+          const customW = item.widthPct ? Math.round((imgW * item.widthPct) / 100) : imgW;
+          const customH = item.heightPx ? Math.round(item.heightPx * 0.72) : imgH;
+          const pAlign =
+            item.align === 'left' ? AlignmentType.LEFT : item.align === 'right' ? AlignmentType.RIGHT : AlignmentType.CENTER;
           rowCells.push(
             new TableCell({
-              width: { size: 50, type: WidthType.PERCENTAGE },
+              width: { size: Math.floor(100 / cols), type: WidthType.PERCENTAGE },
               children: [
                 new Paragraph({
-                  alignment: AlignmentType.CENTER,
+                  alignment: pAlign,
                   spacing: { before: 80, after: 60 },
                   children: img
-                    ? [new ImageRun({ data: img.bytes, transformation: { width: 255, height: 190 }, type: img.type })]
+                    ? [new ImageRun({ data: img.bytes, transformation: { width: Math.max(80, customW), height: Math.max(60, customH) }, type: img.type })]
                     : [new TextRun({ text: '[Photo]', size: 18 })],
                 }),
                 new Paragraph({
                   alignment: AlignmentType.CENTER,
                   bidirectional: true,
                   spacing: { after: 90 },
-                  children: [new TextRun({ text: item.caption || '', bold: true, size: 19, font: 'Cairo' })],
+                  children: [new TextRun({ text: item.caption || '', bold: true, size: 18, font: 'Cairo' })],
                 }),
               ],
             })

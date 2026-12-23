@@ -2,14 +2,17 @@ import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react'
 import JSZip from 'jszip';
 import {
   MessageSquare, Upload, FileArchive, Sparkles, Mic,
-  CheckCircle2, Trash2, Link2, Camera, ArrowRight, ArrowLeft,
+  CheckCircle2, Trash2, Link2, Camera, ChevronDown,
   RefreshCw, FolderOpen, FileCheck, Globe, AlertCircle, ExternalLink,
-  ClipboardPaste, Radio, Eye, PlusCircle
+  ClipboardPaste, Eye, PlusCircle, Copy, Check, ShieldCheck
 } from 'lucide-react';
 import {
   DailyPhoto, Discipline, IRMaster, WhatsAppAttachment, WhatsAppPendingItem
 } from '../types';
 import { compressImage } from '../utils/imageCompressor';
+import { WorkspaceSubBar } from './ui/WorkspaceSubBar';
+import { useClickOutside, broadcastCloseOtherDropdowns } from '../hooks/useClickOutside';
+import { authorizedFetch } from '../lib/apiClient';
 
 interface WhatsAppIntakeViewProps {
   queue: WhatsAppPendingItem[];
@@ -134,9 +137,21 @@ export const WhatsAppIntakeView: React.FC<WhatsAppIntakeViewProps> = ({
   const [linkedFolderName, setLinkedFolderName] = useState<string | null>(null);
   const [isWatchingFolder, setIsWatchingFolder] = useState<boolean>(true);
   const [sessionAutoImportedCount, setSessionAutoImportedCount] = useState(0);
+  const [showSyncMenu, setShowSyncMenu] = useState(false);
+  const [webhookStatus, setWebhookStatus] = useState<{
+    offlineDesktop?: boolean;
+    webhookPath?: string;
+    verifyTokenConfigured: boolean;
+    appSecretConfigured: boolean;
+    accessTokenConfigured: boolean;
+    aiConfigured: boolean;
+  } | null>(null);
+  const [copiedWebhookUrl, setCopiedWebhookUrl] = useState(false);
 
   const dirHandleRef = useRef<any>(null);
   const fallbackFilesInputRef = useRef<HTMLInputElement | null>(null);
+  const syncMenuRef = useRef<HTMLDivElement | null>(null);
+  useClickOutside(syncMenuRef, showSyncMenu, () => setShowSyncMenu(false), 'wa-sync');
   const isPollingRef = useRef(false);
 
   const pendingItems = useMemo(() => queue.filter((q) => q.status === 'pending'), [queue]);
@@ -218,7 +233,7 @@ export const WhatsAppIntakeView: React.FC<WhatsAppIntakeViewProps> = ({
         let transcript: string | undefined;
         if (!isImg) {
           try {
-            const res = await fetch('/api/gemini/transcribe', {
+            const res = await authorizedFetch('/api/gemini/transcribe', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({ audioDataUrl: dataUrl, mimeType: f.type || 'audio/ogg' }),
@@ -344,7 +359,7 @@ export const WhatsAppIntakeView: React.FC<WhatsAppIntakeViewProps> = ({
     try {
       // 1. Check Local PC Server Downloads (works seamlessly on Desktop ZIP & local npm run dev!)
       try {
-        const res = await fetch('/api/whatsapp/local-downloads', { cache: 'no-store' });
+        const res = await authorizedFetch('/api/whatsapp/local-downloads', { cache: 'no-store' });
         if (res.ok) {
           const data = await res.json();
           if (data?.available && Array.isArray(data.files)) {
@@ -374,7 +389,7 @@ export const WhatsAppIntakeView: React.FC<WhatsAppIntakeViewProps> = ({
               const downloadedFiles: File[] = [];
               for (const meta of newMetas.slice(0, 12)) {
                 try {
-                  const fRes = await fetch(`/api/whatsapp/local-download-file?name=${encodeURIComponent(meta.name)}`, { cache: 'no-store' });
+                  const fRes = await authorizedFetch(`/api/whatsapp/local-download-file?name=${encodeURIComponent(meta.name)}`, { cache: 'no-store' });
                   if (!fRes.ok) continue;
                   const fJson = await fRes.json();
                   if (!fJson?.dataUrl) continue;
@@ -732,7 +747,7 @@ export const WhatsAppIntakeView: React.FC<WhatsAppIntakeViewProps> = ({
     setIsImporting(true);
     setApiFeedback(null);
     try {
-      const res = await fetch('/api/whatsapp/inbox');
+      const res = await authorizedFetch('/api/whatsapp/inbox');
       const data = await res.json();
       if (Array.isArray(data?.items) && data.items.length > 0) {
         const mapped: WhatsAppPendingItem[] = data.items.map((x: any) => ({
@@ -742,7 +757,15 @@ export const WhatsAppIntakeView: React.FC<WhatsAppIntakeViewProps> = ({
           receivedAt: x.receivedAt,
           sourceMethod: 'webhook',
           rawText: x.rawText,
-          attachments: [],
+          attachments: Array.isArray(x.attachments)
+            ? x.attachments.map((att: any, idx: number) => ({
+                id: String(att.id || `wa-att-${idx}-${Date.now()}`),
+                name: String(att.name || `attachment-${idx + 1}`),
+                mimeType: String(att.mimeType || 'image/jpeg'),
+                kind: (att.kind === 'audio' || att.kind === 'text' ? att.kind : 'image') as 'image' | 'audio' | 'text',
+                dataUrl: String(att.dataUrl || ''),
+              }))
+            : [],
           aiSuggestedDisciplineId: guessDisciplineId(x.rawText || ''),
           aiSuggestedTitle: (x.rawText || '').slice(0, 56),
           aiSuggestedSummary: x.rawText,
@@ -751,6 +774,11 @@ export const WhatsAppIntakeView: React.FC<WhatsAppIntakeViewProps> = ({
           status: 'pending',
         }));
         onAddItems(mapped);
+        await authorizedFetch('/api/whatsapp/inbox/ack', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ids: mapped.map((m) => m.id) }),
+        }).catch(() => null);
         setSelectedId(mapped[0].id);
         setSubTab('pending');
         setApiFeedback(
@@ -768,12 +796,65 @@ export const WhatsAppIntakeView: React.FC<WhatsAppIntakeViewProps> = ({
     }
   };
 
+  const fetchWebhookStatus = useCallback(async () => {
+    try {
+      const resp = await authorizedFetch('/api/whatsapp/status');
+      if (!resp.ok) return;
+      const data = await resp.json();
+      if (data?.success) {
+        setWebhookStatus({
+          offlineDesktop: Boolean(data.offlineDesktop),
+          webhookPath: String(data.webhookPath || '/api/whatsapp/webhook'),
+          verifyTokenConfigured: Boolean(data.verifyTokenConfigured),
+          appSecretConfigured: Boolean(data.appSecretConfigured),
+          accessTokenConfigured: Boolean(data.accessTokenConfigured),
+          aiConfigured: Boolean(data.aiConfigured),
+        });
+      }
+    } catch {
+      // keep silent when offline
+    }
+  }, []);
+
+  useEffect(() => {
+    if (subTab === 'import') {
+      void fetchWebhookStatus();
+    }
+  }, [subTab, fetchWebhookStatus]);
+
+  const handleSimulateWebhookMessage = useCallback(async () => {
+    setApiFeedback(null);
+    try {
+      const resp = await authorizedFetch('/api/whatsapp/webhook/simulate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          senderName: isAr ? 'مراقب ميداني (تجربة)' : 'Site Inspector (Sim)',
+          text: isAr
+            ? 'تكسير في عراميس رخام التريستا بساحة البلازا قطاع D13'
+            : 'Triesta marble joint defect at Piazza Sector D13',
+        }),
+      });
+      if (!resp.ok) {
+        setApiFeedback(
+          isAr
+            ? 'محاكاة Webhook متاحة عند التشغيل عبر الخادم المتصل فقط.'
+            : 'Webhook simulation requires online server mode.'
+        );
+        return;
+      }
+      await handlePullWebhookInbox();
+    } catch {
+      setApiFeedback(isAr ? 'تعذر محاكاة رسالة Webhook' : 'Webhook simulation failed');
+    }
+  }, [isAr]);
+
   // 4. Transcribe Voice Note
   const handleTranscribeAudio = async (item: WhatsAppPendingItem, att: WhatsAppAttachment) => {
     setTranscribingId(att.id);
     setApiFeedback(null);
     try {
-      const res = await fetch('/api/gemini/transcribe', {
+      const res = await authorizedFetch('/api/gemini/transcribe', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -817,7 +898,7 @@ export const WhatsAppIntakeView: React.FC<WhatsAppIntakeViewProps> = ({
     setApiFeedback(null);
     const combinedText = `${item.rawText || ''}\n${item.transcript || ''}`.trim();
     try {
-      const res = await fetch('/api/gemini/assist', {
+      const res = await authorizedFetch('/api/gemini/assist', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -865,8 +946,7 @@ export const WhatsAppIntakeView: React.FC<WhatsAppIntakeViewProps> = ({
   };
 
   return (
-    <div className="space-y-4 text-slate-800" dir={isAr ? 'rtl' : 'ltr'}>
-      {/* Hidden multi-file picker fallback for iframe / restricted environments */}
+    <div className="flex-1 flex flex-col min-h-0 text-slate-800 dark:text-slate-100" dir={isAr ? 'rtl' : 'ltr'}>
       <input
         ref={fallbackFilesInputRef}
         type="file"
@@ -879,170 +959,146 @@ export const WhatsAppIntakeView: React.FC<WhatsAppIntakeViewProps> = ({
         className="hidden"
       />
 
-      {/* 1. Header & Live WhatsApp Web Auto-Sync Dock */}
-      <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            {onBack && (
+      <WorkspaceSubBar
+        onBack={onBack}
+        language={language}
+        tabs={[
+          { id: 'pending', label: isAr ? 'قائمة الانتظار' : 'Pending', count: pendingItems.length },
+          { id: 'import', label: isAr ? 'أدوات الاستيراد' : 'Import Tools' },
+          { id: 'history', label: isAr ? 'السجل' : 'Processed', count: processedItems.length },
+        ]}
+        activeTabId={subTab}
+        onSelectTab={(id) => setSubTab(id as IntakeTab)}
+        startExtra={
+          <label className="hidden md:flex items-center gap-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 cursor-pointer ps-2">
+            <input
+              type="checkbox"
+              checked={autoSaveToGallery}
+              onChange={(e) => setAutoSaveToGallery(e.target.checked)}
+              className="accent-blue-600"
+            />
+            <span>{isAr ? 'حفظ الصور تلقائياً بالمعرض' : 'Auto-Save to Gallery'}</span>
+          </label>
+        }
+        endControls={
+          <div className="flex items-center gap-1.5">
+            <div className="relative" ref={syncMenuRef}>
               <button
-                onClick={onBack}
-                className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs flex items-center gap-1.5 border border-slate-200"
+                type="button"
+                onClick={() => setShowSyncMenu(p => { if (!p) broadcastCloseOtherDropdowns('wa-sync'); return !p; })}
+                className="h-8 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/80 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-medium text-xs flex items-center gap-1.5 transition-colors"
               >
-                {isAr ? <ArrowRight className="w-3.5 h-3.5" /> : <ArrowLeft className="w-3.5 h-3.5" />}
-                <span>{isAr ? 'رجوع' : 'Back'}</span>
+                <RefreshCw className={`w-3.5 h-3.5 text-blue-600 dark:text-blue-400 ${isImporting ? 'animate-spin' : ''}`} />
+                <span>{isAr ? 'ربط ومزامنة' : 'Sync & Files'}</span>
+                <ChevronDown className="w-3.5 h-3.5 opacity-70" />
               </button>
-            )}
-            <div className="w-9 h-9 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-700">
-              <MessageSquare className="w-5 h-5" />
+              {showSyncMenu && (
+                <div
+                  className="absolute end-0 top-full mt-1.5 w-60 bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-slate-800 rounded-lg shadow-xl p-1.5 z-50 text-xs space-y-1"
+                  onClick={e => e.stopPropagation()}
+                >
+                  <button
+                    type="button"
+                    disabled={isImporting}
+                    onClick={() => { setShowSyncMenu(false); handleLinkAndSyncDownloadsFolder(); }}
+                    className="w-full text-start px-3 py-2 rounded-md hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2 font-medium text-blue-700 dark:text-blue-400"
+                  >
+                    <FolderOpen className="w-4 h-4" />
+                    <span>
+                      {localServerAvailable
+                        ? (isAr ? 'فحص تنزيلات الجهاز الآن' : 'Scan Local Downloads')
+                        : linkedFolderName
+                        ? (isAr ? `مزامنة (${linkedFolderName})` : `Sync (${linkedFolderName})`)
+                        : (isAr ? 'ربط مجلد التنزيلات تلقائياً' : 'Link Downloads Folder')}
+                    </span>
+                  </button>
+                  {onOpenGallery && (
+                    <button
+                      type="button"
+                      onClick={() => { setShowSyncMenu(false); onOpenGallery(); }}
+                      className="w-full text-start px-3 py-2 rounded-md hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2 font-medium text-emerald-700 dark:text-emerald-400"
+                    >
+                      <Camera className="w-4 h-4" />
+                      <span>{isAr ? `عرض معرض الصور (${dailyPhotosCount})` : `Open Gallery (${dailyPhotosCount})`}</span>
+                    </button>
+                  )}
+                  <div className="border-t border-slate-200 dark:border-slate-800 my-1" />
+                  <button
+                    type="button"
+                    disabled={isImporting}
+                    onClick={() => { setShowSyncMenu(false); void handlePullWebhookInbox(); }}
+                    className="w-full text-start px-3 py-2 rounded-md hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2 font-medium text-slate-700 dark:text-slate-200"
+                  >
+                    <RefreshCw className="w-4 h-4 text-[#D66926]" />
+                    <span>{isAr ? 'سحب رسائل Webhook الآن' : 'Pull Webhook Inbox'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isImporting}
+                    onClick={() => {
+                      setShowSyncMenu(false);
+                      void handleSimulateWebhookMessage();
+                    }}
+                    className="w-full text-start px-3 py-2 rounded-md hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2 font-medium text-slate-600 dark:text-slate-300"
+                  >
+                    <MessageSquare className="w-4 h-4 text-emerald-600" />
+                    <span>{isAr ? 'محاكاة استقبال Webhook' : 'Simulate Webhook Message'}</span>
+                  </button>
+                </div>
+              )}
             </div>
-            <div>
-              <h2 className="text-lg font-black text-slate-900">
-                {isAr ? 'بوابة واتساب ويب والمزامنة التلقائية للمعرض' : 'WhatsApp Web & Auto-Gallery Intake Hub'}
-              </h2>
-              <p className="text-xs text-slate-500">
-                {isAr
-                  ? 'افتح WhatsApp Web ونزّل الصور، أو الصق (Ctrl+V) / اسحب الصور مباشرة ليتم حفظها تلقائياً في معرض صور البرنامج'
-                  : 'Download from WhatsApp Web, paste (Ctrl+V), or drop photos to save directly inside your Project Gallery'}
-              </p>
-            </div>
-          </div>
 
-          <div className="flex flex-wrap items-center gap-2 text-xs">
             <a
               href="https://web.whatsapp.com"
               target="_blank"
               rel="noopener noreferrer"
               onClick={() => setIsWatchingFolder(true)}
-              className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-black flex items-center gap-1.5 shadow-sm"
+              className="h-8 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-medium text-xs flex items-center gap-1.5 transition-colors"
             >
-              <ExternalLink className="w-4 h-4" />
-              <span>{isAr ? 'فتح WhatsApp Web الآن' : 'Open WhatsApp Web'}</span>
+              <ExternalLink className="w-3.5 h-3.5" />
+              <span>{isAr ? 'فتح WhatsApp Web' : 'WhatsApp Web'}</span>
             </a>
-
-            <button
-              type="button"
-              onClick={handleLinkAndSyncDownloadsFolder}
-              disabled={isImporting}
-              className="px-3.5 py-2 rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 font-black flex items-center gap-1.5 shadow-xs"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${isImporting ? 'animate-spin' : ''}`} />
-              <span>
-                {localServerAvailable
-                  ? (isAr ? 'فحص تنزيلات الجهاز الآن' : 'Scan Local Downloads')
-                  : linkedFolderName
-                  ? (isAr ? `مزامنة مجلد (${linkedFolderName})` : `Sync (${linkedFolderName})`)
-                  : (isAr ? 'ربط مجلد التنزيلات تلقائياً' : 'Link Downloads Folder')}
-              </span>
-            </button>
-
-            <button
-              onClick={() => setSubTab('pending')}
-              className={`px-3 py-2 rounded-lg font-bold ${
-                subTab === 'pending' ? 'bg-[#0f2237] text-white' : 'bg-slate-100 text-slate-700'
-              }`}
-            >
-              {isAr ? `قائمة الانتظار (${pendingItems.length})` : `Pending (${pendingItems.length})`}
-            </button>
-            <button
-              onClick={() => setSubTab('import')}
-              className={`px-3 py-2 rounded-lg font-bold ${
-                subTab === 'import' ? 'bg-[#0f2237] text-white' : 'bg-slate-100 text-slate-700'
-              }`}
-            >
-              {isAr ? 'أدوات الاستيراد' : 'Import Tools'}
-            </button>
-            <button
-              onClick={() => setSubTab('history')}
-              className={`px-3 py-2 rounded-lg font-bold ${
-                subTab === 'history' ? 'bg-[#0f2237] text-white' : 'bg-slate-100 text-slate-700'
-              }`}
-            >
-              {isAr ? `السجل (${processedItems.length})` : `Processed (${processedItems.length})`}
-            </button>
           </div>
-        </div>
+        }
+      />
 
-        {/* Always-Visible Live Auto-Sync Status + Direct Paste & Drag-Drop Bar */}
+      {/* Main Scroll Workspace */}
+      <div className="flex-1 overflow-y-auto bg-[#f4f6f9] dark:bg-[#090D16] p-4 sm:p-6 space-y-4">
+        {/* Quiet Drag/Drop & Paste Bar */}
         <div
-          onDragOver={(e) => {
-            e.preventDefault();
-            setIsDraggingOver(true);
-          }}
+          onDragOver={(e) => { e.preventDefault(); setIsDraggingOver(true); }}
           onDragLeave={() => setIsDraggingOver(false)}
           onDrop={handleDropZoneDrop}
-          className={`rounded-xl border-2 p-3 transition-all text-xs flex flex-col lg:flex-row lg:items-center justify-between gap-3 ${
+          className={`rounded-xl border border-dashed px-4 py-2.5 text-xs flex flex-wrap items-center justify-between gap-2 transition-colors ${
             isDraggingOver
-              ? 'border-emerald-500 bg-emerald-50 scale-[1.005]'
-              : 'border-dashed border-emerald-300 bg-emerald-50/50'
+              ? 'border-blue-500 bg-blue-50/70 dark:bg-blue-950/30'
+              : 'border-slate-300 dark:border-slate-700 bg-white dark:bg-[#0F1623]'
           }`}
         >
-          <div className="flex flex-wrap items-center gap-3">
-            <span
-              className={`px-2.5 py-1 rounded-full font-bold text-[11px] flex items-center gap-1.5 ${
-                localServerAvailable || linkedFolderName
-                  ? 'bg-emerald-600 text-white'
-                  : 'bg-slate-800 text-amber-300'
-              }`}
-            >
-              <Radio className="w-3.5 h-3.5" />
-              <span>
-                {localServerAvailable
-                  ? (isAr ? `مراقبة تلقائية نشطة: ${localWatchFolder || 'Downloads'}` : `Live Local Watch: ${localWatchFolder || 'Downloads'}`)
-                  : linkedFolderName
-                  ? (isAr ? `مراقبة حية للمجلد: ${linkedFolderName}` : `Live Watching: ${linkedFolderName}`)
-                  : (isAr ? 'جاهز للاستيراد الفوري (اسحب صورة أو اضغط Ctrl+V)' : 'Ready: Drag/Drop or Ctrl+V Paste')}
-              </span>
+          <div className="flex items-center gap-2 text-slate-600 dark:text-slate-300 font-medium">
+            <ClipboardPaste className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+            <span>
+              {localServerAvailable
+                ? (isAr ? `مراقبة تلقائية نشطة (${localWatchFolder || 'Downloads'}) — اسحب الصور أو الصق بـ Ctrl+V` : `Auto-Watch Active (${localWatchFolder || 'Downloads'})`)
+                : linkedFolderName
+                ? (isAr ? `مراقبة المجلد (${linkedFolderName}) — اسحب الصور أو الصق بـ Ctrl+V` : `Watching (${linkedFolderName})`)
+                : (isAr ? 'اسحب صور واتساب هنا أو انسخها واضغط Ctrl+V للاستيراد الفوري' : 'Drop WhatsApp photos or press Ctrl+V to import immediately')}
             </span>
-
-            <label className="flex items-center gap-2 font-bold text-slate-800 cursor-pointer bg-white px-2.5 py-1 rounded-lg border border-emerald-200">
-              <input
-                type="checkbox"
-                checked={autoSaveToGallery}
-                onChange={(e) => setAutoSaveToGallery(e.target.checked)}
-                className="accent-emerald-600"
-              />
-              <span>
-                {isAr
-                  ? 'إدخال الصور المحمّلة تلقائياً إلى معرض صور البرنامج'
-                  : 'Auto-Save Downloaded Photos Straight to Daily Gallery'}
-              </span>
-            </label>
           </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="flex items-center gap-1 text-[11px] text-emerald-900 font-semibold">
-              <ClipboardPaste className="w-3.5 h-3.5" />
-              <span>{isAr ? 'انسخ أي صورة في واتساب واضغط Ctrl+V هنا' : 'Copy in WhatsApp & press Ctrl+V'}</span>
-            </span>
-
-            <button
-              type="button"
-              onClick={() => fallbackFilesInputRef.current?.click()}
-              className="px-3 py-1.5 rounded-lg bg-white hover:bg-emerald-100 text-emerald-900 border border-emerald-300 font-bold flex items-center gap-1"
-            >
-              <Upload className="w-3.5 h-3.5" />
-              <span>{isAr ? 'اختيار صور من الجهاز للمعرض' : 'Pick Photos Now'}</span>
-            </button>
-
-            {onOpenGallery && (
-              <button
-                type="button"
-                onClick={onOpenGallery}
-                className="px-3 py-1.5 rounded-lg bg-[#0f2237] hover:bg-[#1a385c] text-white font-bold flex items-center gap-1.5"
-              >
-                <Camera className="w-3.5 h-3.5 text-amber-400" />
-                <span>
-                  {isAr ? `عرض معرض الصور (${dailyPhotosCount})` : `Open Gallery (${dailyPhotosCount})`}
-                </span>
-              </button>
-            )}
-          </div>
+          <button
+            type="button"
+            onClick={() => fallbackFilesInputRef.current?.click()}
+            className="h-7 px-3 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-medium flex items-center gap-1.5"
+          >
+            <Upload className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+            <span>{isAr ? 'رفع صور' : 'Pick Photos'}</span>
+          </button>
         </div>
 
         {(importNotice || apiFeedback) && (
-          <div className="p-2.5 rounded-lg bg-amber-50 border border-amber-300 text-amber-950 text-xs font-semibold flex items-center justify-between gap-2">
+          <div className="p-2.5 rounded-lg bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900 text-blue-900 dark:text-blue-200 text-xs font-medium flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 shrink-0 text-amber-700" />
+              <AlertCircle className="w-4 h-4 shrink-0 text-blue-600 dark:text-blue-400" />
               <span>{apiFeedback || importNotice}</span>
             </div>
             <button
@@ -1057,348 +1113,363 @@ export const WhatsAppIntakeView: React.FC<WhatsAppIntakeViewProps> = ({
             </button>
           </div>
         )}
-      </div>
 
-      {/* Live Preview Strip of Photos Automatically Saved from WhatsApp Web into Daily Gallery */}
-      {recentGalleryPhotos.length > 0 && (
-        <div className="bg-white border border-emerald-200 rounded-xl p-3.5 shadow-xs space-y-2.5">
-          <div className="flex items-center justify-between text-xs">
-            <div className="font-black text-emerald-900 flex items-center gap-2">
-              <Camera className="w-4 h-4 text-emerald-600" />
-              <span>
-                {isAr
-                  ? `أحدث صور واتساب المحفوظة تلقائياً داخل المعرض اليومي (${recentGalleryPhotos.length}${sessionAutoImportedCount > 0 ? ` — +${sessionAutoImportedCount} الآن` : ''})`
-                  : `Latest WhatsApp Photos Auto-Saved Inside Project Gallery (${recentGalleryPhotos.length})`}
-              </span>
-            </div>
-            {onOpenGallery && (
-              <button
-                type="button"
-                onClick={onOpenGallery}
-                className="text-xs font-bold text-emerald-700 hover:underline flex items-center gap-1"
-              >
-                <Eye className="w-3.5 h-3.5" />
-                <span>{isAr ? 'فتح المعرض بالكامل' : 'View Full Gallery'}</span>
-              </button>
-            )}
-          </div>
-          <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-8 gap-2.5">
-            {recentGalleryPhotos.map((ph) => (
-              <div key={ph.id} className="border border-slate-200 rounded-lg overflow-hidden bg-slate-50 flex flex-col">
-                <img src={ph.annotatedUrl || ph.url} alt={ph.caption || ''} className="w-full h-20 object-cover" />
-                <div className="p-1.5 space-y-1">
-                  <div className="text-[10px] font-bold text-slate-800 truncate">{ph.caption || ph.date}</div>
-                  {onCreateSnagFromGalleryPhoto && (
-                    <button
-                      type="button"
-                      onClick={() => onCreateSnagFromGalleryPhoto(ph)}
-                      className="w-full py-0.5 rounded bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold text-[10px] flex items-center justify-center gap-0.5"
-                    >
-                      <PlusCircle className="w-3 h-3" />
-                      <span>{isAr ? 'تسجيل كملاحظة' : 'Log Snag'}</span>
-                    </button>
-                  )}
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* =================================================================== */}
-      {/* TAB 1: PENDING REVIEW QUEUE (SPLIT PANEL)                           */}
-      {/* =================================================================== */}
-      {subTab === 'pending' && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-          <div className="lg:col-span-4 bg-white border border-slate-200 rounded-xl p-3 space-y-2 max-h-[72vh] overflow-y-auto">
-            <div className="flex items-center justify-between px-1 pb-2 border-b border-slate-100 text-xs">
-              <span className="font-bold text-slate-700">
-                {isAr ? 'رسائل وتسجيلات بانتظار المراجعة' : 'Items Awaiting Triage'}
-              </span>
-              <button
-                onClick={() => setSubTab('import')}
-                className="text-emerald-700 font-bold hover:underline flex items-center gap-1"
-              >
-                <Upload className="w-3.5 h-3.5" />
-                <span>{isAr ? '+ استيراد' : '+ Import'}</span>
-              </button>
-            </div>
-
-            {pendingItems.length === 0 ? (
-              <div className="py-12 text-center text-xs text-slate-400 space-y-2">
-                <MessageSquare className="w-8 h-8 mx-auto text-slate-300" />
-                <p>
+        {/* Live Preview Strip of Photos Automatically Saved from WhatsApp Web into Daily Gallery */}
+        {recentGalleryPhotos.length > 0 && (
+          <div className="bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-slate-800 rounded-lg p-3.5 space-y-2.5">
+            <div className="flex items-center justify-between text-xs">
+              <div className="font-semibold text-emerald-700 dark:text-emerald-400 flex items-center gap-2">
+                <Camera className="w-4 h-4" />
+                <span>
                   {isAr
-                    ? 'قائمة الانتظار فارغة — الصور المحمّلة تدخل تلقائياً لمعرض الصور أعلاه عند تفعيل الحفظ الفوري.'
-                    : 'Queue is empty. Downloaded photos go straight to Project Gallery when auto-save is active.'}
-                </p>
+                    ? `أحدث صور واتساب المحفوظة تلقائياً داخل المعرض اليومي (${recentGalleryPhotos.length}${sessionAutoImportedCount > 0 ? ` — +${sessionAutoImportedCount} الآن` : ''})`
+                    : `Latest WhatsApp Photos Auto-Saved Inside Project Gallery (${recentGalleryPhotos.length})`}
+                </span>
               </div>
-            ) : (
-              pendingItems.map((item) => {
-                const isSelected = activeItem?.id === item.id;
-                const imgCount = item.attachments.filter((a) => a.kind === 'image').length;
-                const audCount = item.attachments.filter((a) => a.kind === 'audio').length;
+              {onOpenGallery && (
+                <button
+                  type="button"
+                  onClick={onOpenGallery}
+                  className="text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline flex items-center gap-1"
+                >
+                  <Eye className="w-3.5 h-3.5" />
+                  <span>{isAr ? 'فتح المعرض بالكامل' : 'View Full Gallery'}</span>
+                </button>
+              )}
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-8 gap-2.5">
+              {recentGalleryPhotos.map((ph) => {
+                const phSrc = (ph.annotatedUrl || ph.url || '').trim();
                 return (
-                  <button
-                    key={item.id}
-                    onClick={() => setSelectedId(item.id)}
-                    className={`w-full p-3 rounded-xl border transition-all text-xs space-y-1 ${
-                      isAr ? 'text-right' : 'text-left'
-                    } ${
-                      isSelected
-                        ? 'bg-emerald-50/70 border-emerald-500 shadow-2xs'
-                        : 'bg-slate-50/70 border-slate-200 hover:bg-white'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-black text-slate-900 truncate">{item.senderName}</span>
-                      <span className="text-[10px] font-mono text-slate-400 shrink-0">{item.receivedAt}</span>
-                    </div>
-                    <p className="text-slate-700 line-clamp-2">{item.aiSuggestedTitle || item.rawText}</p>
-                    <div className="flex items-center gap-2 text-[10px] text-slate-500 font-mono">
-                      {imgCount > 0 && <span>📷 {imgCount}</span>}
-                      {audCount > 0 && <span>🎙️ {audCount}</span>}
-                      <span>{item.aiSuggestedLocation || 'Piazza'}</span>
-                    </div>
-                  </button>
+                <div key={ph.id} className="border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden bg-slate-50 dark:bg-slate-900 flex flex-col">
+                  {phSrc ? <img src={phSrc} alt={ph.caption || ''} className="w-full h-20 object-cover" /> : <div className="w-full h-20 bg-slate-200 dark:bg-slate-800" />}
+                  <div className="p-1.5 space-y-1">
+                    <div className="text-[10px] font-medium text-slate-800 dark:text-slate-100 truncate">{ph.caption || ph.date}</div>
+                    {onCreateSnagFromGalleryPhoto && (
+                      <button
+                        type="button"
+                        onClick={() => onCreateSnagFromGalleryPhoto(ph)}
+                        className="w-full py-0.5 rounded bg-blue-50 dark:bg-blue-950/50 hover:bg-blue-100 dark:hover:bg-blue-900/60 text-blue-700 dark:text-blue-300 font-medium text-[10px] flex items-center justify-center gap-0.5"
+                      >
+                        <PlusCircle className="w-3 h-3" />
+                        <span>{isAr ? 'تسجيل كملاحظة' : 'Log Snag'}</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
                 );
-              })
-            )}
+              })}
+            </div>
           </div>
+        )}
 
-          <div className="lg:col-span-8 bg-white border border-slate-200 rounded-xl p-5 space-y-4 text-xs">
-            {!activeItem ? (
-              <div className="py-20 text-center text-slate-400 text-sm">
-                {isAr ? 'اختر رسالة من القائمة للمراجعة والتحويل' : 'Select a message from the queue to review & route'}
+        {/* TAB 1: PENDING REVIEW QUEUE (SPLIT PANEL) */}
+        {subTab === 'pending' && (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            <div className="lg:col-span-4 bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-slate-800 rounded-lg p-3 space-y-2 max-h-[72vh] overflow-y-auto">
+              <div className="flex items-center justify-between px-1 pb-2 border-b border-slate-200 dark:border-slate-800 text-xs">
+                <span className="font-semibold text-slate-700 dark:text-slate-200">
+                  {isAr ? 'رسائل وتسجيلات بانتظار المراجعة' : 'Items Awaiting Triage'}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setSubTab('import')}
+                  className="text-blue-600 dark:text-blue-400 font-medium hover:underline flex items-center gap-1"
+                >
+                  <Upload className="w-3.5 h-3.5" />
+                  <span>{isAr ? 'استيراد' : 'Import'}</span>
+                </button>
               </div>
-            ) : (
-              <>
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-3">
-                  <div>
-                    <div className="font-black text-sm text-slate-900">{activeItem.senderName}</div>
-                    <div className="text-[11px] font-mono text-slate-500">
-                      {activeItem.receivedAt} · {activeItem.sourceMethod}
+
+              {pendingItems.length === 0 ? (
+                <div className="py-12 text-center text-xs text-slate-400 dark:text-slate-500 space-y-2">
+                  <MessageSquare className="w-8 h-8 mx-auto text-slate-300 dark:text-slate-700" />
+                  <p>
+                    {isAr
+                      ? 'قائمة الانتظار فارغة — الصور المحمّلة تدخل تلقائياً لمعرض الصور أعلاه عند تفعيل الحفظ الفوري.'
+                      : 'Queue is empty. Downloaded photos go straight to Project Gallery when auto-save is active.'}
+                  </p>
+                </div>
+              ) : (
+                pendingItems.map((item) => {
+                  const isSelected = activeItem?.id === item.id;
+                  const imgCount = item.attachments.filter((a) => a.kind === 'image').length;
+                  const audCount = item.attachments.filter((a) => a.kind === 'audio').length;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => setSelectedId(item.id)}
+                      className={`w-full p-3 rounded-lg border transition-colors text-xs space-y-1 ${
+                        isAr ? 'text-right' : 'text-left'
+                      } ${
+                        isSelected
+                          ? 'bg-blue-50/70 dark:bg-blue-950/30 border-blue-500'
+                          : 'bg-slate-50 dark:bg-slate-900/60 border-slate-200 dark:border-slate-800 hover:bg-white dark:hover:bg-slate-800'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-semibold text-slate-900 dark:text-white truncate">{item.senderName}</span>
+                        <span className="text-[10px] font-code text-slate-400 shrink-0">{item.receivedAt}</span>
+                      </div>
+                      <p className="text-slate-600 dark:text-slate-300 line-clamp-2">{item.aiSuggestedTitle || item.rawText}</p>
+                      <div className="flex items-center gap-2 text-[10px] text-slate-500 dark:text-slate-400 font-code">
+                        {imgCount > 0 && <span>{imgCount} IMG</span>}
+                        {audCount > 0 && <span>{audCount} AUD</span>}
+                        <span>{item.aiSuggestedLocation || 'Piazza'}</span>
+                      </div>
+                    </button>
+                  );
+                })
+              )}
+            </div>
+
+            <div className="lg:col-span-8 bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-slate-800 rounded-lg p-5 space-y-4 text-xs">
+              {!activeItem ? (
+                <div className="py-20 text-center text-slate-400 dark:text-slate-500 text-sm">
+                  {isAr ? 'اختر رسالة من القائمة للمراجعة والتحويل' : 'Select a message from the queue to review & route'}
+                </div>
+              ) : (
+                <>
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-800 pb-3">
+                    <div>
+                      <div className="font-semibold text-sm text-slate-900 dark:text-white">{activeItem.senderName}</div>
+                      <div className="text-[11px] font-code text-slate-500 dark:text-slate-400">
+                        {activeItem.receivedAt} · {activeItem.sourceMethod}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handleSmartClassify(activeItem)}
+                        disabled={classifyingId === activeItem.id}
+                        className="h-8 px-3 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-medium flex items-center gap-1.5 transition-colors"
+                      >
+                        <Sparkles className={`w-3.5 h-3.5 ${classifyingId === activeItem.id ? 'animate-spin' : ''}`} />
+                        <span>{isAr ? 'تصنيف ذكي للملاحظة' : 'Smart Classify'}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onRejectItem(activeItem.id)}
+                        className="h-8 px-3 rounded-lg bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 font-medium flex items-center gap-1"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>{isAr ? 'استبعاد (السلة)' : 'Reject'}</span>
+                      </button>
                     </div>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <button
-                      onClick={() => handleSmartClassify(activeItem)}
-                      disabled={classifyingId === activeItem.id}
-                      className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold flex items-center gap-1.5"
-                    >
-                      <Sparkles className={`w-3.5 h-3.5 ${classifyingId === activeItem.id ? 'animate-spin' : ''}`} />
-                      <span>{isAr ? 'تصنيف ذكي للملاحظة' : 'Smart Classify'}</span>
-                    </button>
-                    <button
-                      onClick={() => onRejectItem(activeItem.id)}
-                      className="px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold flex items-center gap-1"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                      <span>{isAr ? 'استبعاد (السلة)' : 'Reject'}</span>
-                    </button>
+
+                  <div className="bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-lg p-3 space-y-1.5">
+                    <div className="font-semibold text-slate-600 dark:text-slate-300">{isAr ? 'نص الرسالة الأصلي:' : 'Original Message:'}</div>
+                    <p className="text-slate-900 dark:text-white whitespace-pre-wrap leading-relaxed">{activeItem.rawText || '-'}</p>
                   </div>
-                </div>
 
-                <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2">
-                  <div className="font-bold text-slate-600">{isAr ? 'نص الرسالة الأصلي:' : 'Original Message:'}</div>
-                  <p className="text-slate-900 whitespace-pre-wrap leading-relaxed">{activeItem.rawText || '-'}</p>
-                </div>
+                  {activeItem.attachments.length > 0 && (
+                    <div className="space-y-3">
+                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                        {activeItem.attachments
+                          .filter((a) => a.kind === 'image')
+                          .map((att) => (
+                            <div key={att.id} className="border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden bg-slate-50 dark:bg-slate-900 p-1.5">
+                              {att.dataUrl?.trim() ? (
+                                <img src={att.dataUrl} alt={att.name} className="w-full h-36 object-contain bg-white rounded" />
+                              ) : (
+                                <div className="w-full h-36 bg-slate-100 dark:bg-slate-800 rounded flex items-center justify-center text-xs text-slate-400">
+                                  {isAr ? 'الصورة غير متوفرة' : 'Unavailable'}
+                                </div>
+                              )}
+                              <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate mt-1 px-1 font-code">{att.name}</div>
+                            </div>
+                          ))}
+                      </div>
 
-                {activeItem.attachments.length > 0 && (
-                  <div className="space-y-3">
-                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                       {activeItem.attachments
-                        .filter((a) => a.kind === 'image')
+                        .filter((a) => a.kind === 'audio')
                         .map((att) => (
-                          <div key={att.id} className="border border-slate-200 rounded-xl overflow-hidden bg-white p-1.5">
-                            <img src={att.dataUrl} alt={att.name} className="w-full h-36 object-contain bg-white rounded" />
-                            <div className="text-[10px] text-slate-500 truncate mt-1 px-1 font-mono">{att.name}</div>
+                          <div key={att.id} className="p-3 rounded-lg border border-blue-200 dark:border-blue-900 bg-blue-50/40 dark:bg-blue-950/20 space-y-2">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <span className="font-semibold text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
+                                <Mic className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                                <span>{att.name}</span>
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => handleTranscribeAudio(activeItem, att)}
+                                disabled={transcribingId === att.id}
+                                className="h-7 px-3 rounded-md bg-blue-600 hover:bg-blue-500 text-white font-medium flex items-center gap-1.5"
+                              >
+                                {transcribingId === att.id ? (
+                                  <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                                ) : (
+                                  <Sparkles className="w-3.5 h-3.5" />
+                                )}
+                                <span>{isAr ? 'تفريغ الرسالة الصوتية' : 'Transcribe Audio'}</span>
+                              </button>
+                            </div>
+                            {att.dataUrl?.trim() ? (
+                              <audio controls src={att.dataUrl} className="w-full h-9" />
+                            ) : (
+                              <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                                {isAr ? 'الملف الصوتي غير متوفر محلياً' : 'Audio unavailable locally'}
+                              </div>
+                            )}
+                            {att.transcript && (
+                              <div className="p-2 bg-white dark:bg-[#0F1623] rounded border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100">
+                                <span className="font-semibold text-blue-700 dark:text-blue-400 block text-[11px]">
+                                  {isAr ? 'التفريغ النصي:' : 'Transcript:'}
+                                </span>
+                                {att.transcript}
+                              </div>
+                            )}
                           </div>
                         ))}
                     </div>
+                  )}
 
-                    {activeItem.attachments
-                      .filter((a) => a.kind === 'audio')
-                      .map((att) => (
-                        <div key={att.id} className="p-3 rounded-xl border border-indigo-200 bg-indigo-50/40 space-y-2">
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <span className="font-bold text-slate-800 flex items-center gap-1.5">
-                              <Mic className="w-4 h-4 text-indigo-600" />
-                              <span>{att.name}</span>
-                            </span>
-                            <button
-                              onClick={() => handleTranscribeAudio(activeItem, att)}
-                              disabled={transcribingId === att.id}
-                              className="px-3 py-1 rounded-lg bg-[#0f2237] text-white font-bold flex items-center gap-1.5"
-                            >
-                              {transcribingId === att.id ? (
-                                <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                              ) : (
-                                <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-                              )}
-                              <span>{isAr ? 'تفريغ الرسالة الصوتية' : 'Transcribe Audio'}</span>
-                            </button>
-                          </div>
-                          <audio controls src={att.dataUrl} className="w-full h-9" />
-                          {att.transcript && (
-                            <div className="p-2 bg-white rounded border border-slate-200 text-slate-800">
-                              <span className="font-bold text-indigo-700 block text-[11px]">
-                                {isAr ? 'التفريغ النصي:' : 'Transcript:'}
-                              </span>
-                              {att.transcript}
-                            </div>
-                          )}
-                        </div>
-                      ))}
-                  </div>
-                )}
-
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-slate-100">
-                  <div>
-                    <label className="block font-bold text-slate-700 mb-1">{isAr ? 'عنوان الملاحظة / العمل:' : 'Suggested Title:'}</label>
-                    <input
-                      type="text"
-                      value={activeItem.aiSuggestedTitle || ''}
-                      onChange={(e) => onUpdateItem({ ...activeItem, aiSuggestedTitle: e.target.value })}
-                      className="w-full bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5 font-semibold"
-                    />
-                  </div>
-                  <div>
-                    <label className="block font-bold text-slate-700 mb-1">{isAr ? 'التخصص المقترح:' : 'Discipline:'}</label>
-                    <select
-                      value={activeItem.aiSuggestedDisciplineId || disciplines[0]?.id}
-                      onChange={(e) => onUpdateItem({ ...activeItem, aiSuggestedDisciplineId: e.target.value })}
-                      className="w-full bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5 font-semibold"
-                    >
-                      {disciplines.map((d) => (
-                        <option key={d.id} value={d.id}>
-                          {isAr ? d.nameAr : d.nameEn}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block font-bold text-slate-700 mb-1">{isAr ? 'الموقع / القطاع:' : 'Location:'}</label>
-                    <input
-                      type="text"
-                      value={activeItem.aiSuggestedLocation || 'Piazza'}
-                      onChange={(e) => onUpdateItem({ ...activeItem, aiSuggestedLocation: e.target.value })}
-                      className="w-full bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5 font-semibold"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">{isAr ? 'التفاصيل المصاغة هندسياً:' : 'Summary / Description:'}</label>
-                  <textarea
-                    rows={2}
-                    value={activeItem.aiSuggestedSummary || activeItem.rawText}
-                    onChange={(e) => onUpdateItem({ ...activeItem, aiSuggestedSummary: e.target.value })}
-                    className="w-full bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5"
-                  />
-                </div>
-
-                <div className="p-3 bg-emerald-50/60 border border-emerald-200 rounded-xl flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <button
-                      onClick={() => {
-                        onApproveToObservation(activeItem);
-                        setApiFeedback(isAr ? 'تم تحويل الرسالة إلى ملاحظة موقع مفتوحة!' : 'Converted to open Site Observation');
-                      }}
-                      className="px-3.5 py-2 rounded-lg bg-[#b47728] hover:bg-[#996521] text-white font-bold flex items-center gap-1.5 shadow-2xs"
-                    >
-                      <CheckCircle2 className="w-4 h-4" />
-                      <span>{isAr ? 'اعتماد وتحويل لملاحظة موقع' : 'Approve as Observation'}</span>
-                    </button>
-
-                    <button
-                      onClick={() => {
-                        onApproveToGallery(activeItem);
-                        setApiFeedback(isAr ? 'تم إرسال الصور بنجاح إلى معرض الصور اليومي!' : 'Photos sent to Daily Gallery');
-                      }}
-                      className="px-3.5 py-2 rounded-lg bg-teal-600 hover:bg-teal-700 text-white font-bold flex items-center gap-1.5 shadow-2xs"
-                    >
-                      <Camera className="w-4 h-4" />
-                      <span>{isAr ? 'إرسال لمعرض الصور اليومي' : 'Send to Gallery'}</span>
-                    </button>
-                  </div>
-
-                  {irMasters.length > 0 && (
-                    <div className="flex items-center gap-1.5">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-slate-200 dark:border-slate-800">
+                    <div>
+                      <label className="block font-semibold text-slate-700 dark:text-slate-200 mb-1">{isAr ? 'عنوان الملاحظة / العمل:' : 'Suggested Title:'}</label>
+                      <input
+                        type="text"
+                        value={activeItem.aiSuggestedTitle || ''}
+                        onChange={(e) => onUpdateItem({ ...activeItem, aiSuggestedTitle: e.target.value })}
+                        className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-md px-2.5 py-1.5 font-medium text-slate-900 dark:text-white focus:outline-none focus:border-blue-600"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-semibold text-slate-700 dark:text-slate-200 mb-1">{isAr ? 'التخصص المقترح:' : 'Discipline:'}</label>
                       <select
-                        value={selectedLinkIrId}
-                        onChange={(e) => setSelectedLinkIrId(e.target.value)}
-                        className="bg-white border border-slate-300 rounded-lg px-2 py-1.5 font-mono text-[11px]"
+                        value={activeItem.aiSuggestedDisciplineId || disciplines[0]?.id}
+                        onChange={(e) => onUpdateItem({ ...activeItem, aiSuggestedDisciplineId: e.target.value })}
+                        className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-md px-2.5 py-1.5 font-medium text-slate-900 dark:text-white focus:outline-none focus:border-blue-600"
                       >
-                        {irMasters.map((m) => (
-                          <option key={m.id} value={m.id}>
-                            {m.irReference} - {m.workTitle.slice(0, 20)}
+                        {disciplines.map((d) => (
+                          <option key={d.id} value={d.id}>
+                            {isAr ? d.nameAr : d.nameEn}
                           </option>
                         ))}
                       </select>
+                    </div>
+                    <div>
+                      <label className="block font-semibold text-slate-700 dark:text-slate-200 mb-1">{isAr ? 'الموقع / القطاع:' : 'Location:'}</label>
+                      <input
+                        type="text"
+                        value={activeItem.aiSuggestedLocation || 'Piazza'}
+                        onChange={(e) => onUpdateItem({ ...activeItem, aiSuggestedLocation: e.target.value })}
+                        className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-md px-2.5 py-1.5 font-medium text-slate-900 dark:text-white focus:outline-none focus:border-blue-600"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block font-semibold text-slate-700 dark:text-slate-200 mb-1">{isAr ? 'التفاصيل المصاغة هندسياً:' : 'Summary / Description:'}</label>
+                    <textarea
+                      rows={2}
+                      value={activeItem.aiSuggestedSummary || activeItem.rawText}
+                      onChange={(e) => onUpdateItem({ ...activeItem, aiSuggestedSummary: e.target.value })}
+                      className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-md px-2.5 py-1.5 text-slate-900 dark:text-white focus:outline-none focus:border-blue-600"
+                    />
+                  </div>
+
+                  <div className="p-3 bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 rounded-lg flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <button
+                        type="button"
                         onClick={() => {
-                          onApproveToIR(activeItem, selectedLinkIrId);
-                          setApiFeedback(isAr ? 'تم ربط المرفق بطلب الفحص المحدد!' : 'Linked item to selected IR');
+                          onApproveToObservation(activeItem);
+                          setApiFeedback(isAr ? 'تم تحويل الرسالة إلى ملاحظة موقع مفتوحة!' : 'Converted to open Site Observation');
                         }}
-                        className="px-3 py-1.5 rounded-lg bg-indigo-700 hover:bg-indigo-800 text-white font-bold flex items-center gap-1"
+                        className="h-8 px-3.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-medium flex items-center gap-1.5 transition-colors"
                       >
-                        <Link2 className="w-3.5 h-3.5" />
-                        <span>{isAr ? 'ربط بالـ IR' : 'Link to IR'}</span>
+                        <CheckCircle2 className="w-4 h-4" />
+                        <span>{isAr ? 'اعتماد وتحويل لملاحظة موقع' : 'Approve as Observation'}</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onApproveToGallery(activeItem);
+                          setApiFeedback(isAr ? 'تم إرسال الصور بنجاح إلى معرض الصور اليومي!' : 'Photos sent to Daily Gallery');
+                        }}
+                        className="h-8 px-3.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-medium flex items-center gap-1.5 transition-colors"
+                      >
+                        <Camera className="w-4 h-4" />
+                        <span>{isAr ? 'إرسال لمعرض الصور اليومي' : 'Send to Gallery'}</span>
                       </button>
                     </div>
-                  )}
-                </div>
-              </>
-            )}
-          </div>
-        </div>
-      )}
 
-      {/* =================================================================== */}
-      {/* TAB 2: IMPORT & SYNC HUB                                            */}
-      {/* =================================================================== */}
-      {subTab === 'import' && (
-        <div className="space-y-4 text-xs">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            {/* Option 1: WhatsApp Export Chat .zip */}
-            <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-xs space-y-3 flex flex-col justify-between">
+                    {irMasters.length > 0 && (
+                      <div className="flex items-center gap-1.5">
+                        <select
+                          value={selectedLinkIrId}
+                          onChange={(e) => setSelectedLinkIrId(e.target.value)}
+                          className="h-8 bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-slate-700 rounded-md px-2 font-code text-[11px] text-slate-800 dark:text-slate-100"
+                        >
+                          {irMasters.map((m) => (
+                            <option key={m.id} value={m.id}>
+                              {m.irReference} - {m.workTitle.slice(0, 20)}
+                            </option>
+                          ))}
+                        </select>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onApproveToIR(activeItem, selectedLinkIrId);
+                            setApiFeedback(isAr ? 'تم ربط المرفق بطلب الفحص المحدد!' : 'Linked item to selected IR');
+                          }}
+                          className="h-8 px-3 rounded-lg bg-slate-900 dark:bg-slate-800 hover:bg-slate-800 dark:hover:bg-slate-700 text-white font-medium flex items-center gap-1"
+                        >
+                          <Link2 className="w-3.5 h-3.5" />
+                          <span>{isAr ? 'ربط بالـ IR' : 'Link to IR'}</span>
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* TAB 2: IMPORT & SYNC HUB */}
+        {subTab === 'import' && (
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+            <div className="bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-slate-800 rounded-lg p-5 space-y-3 flex flex-col justify-between">
               <div className="space-y-2">
-                <div className="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-700">
-                  <FileArchive className="w-5 h-5" />
+                <div className="w-9 h-9 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 flex items-center justify-center text-emerald-700 dark:text-emerald-400">
+                  <FileArchive className="w-4 h-4" />
                 </div>
-                <h3 className="font-black text-sm text-slate-900">
+                <h3 className="font-semibold text-sm text-slate-900 dark:text-white">
                   {isAr ? 'استيراد تصدير محادثة واتساب (.zip)' : 'WhatsApp Chat Export (.zip)'}
                 </h3>
-                <p className="text-slate-600 leading-relaxed">
+                <p className="text-slate-600 dark:text-slate-400 leading-relaxed">
                   {isAr
                     ? 'ارفع ملف تصدير المحادثة مع الوسائط من واتساب؛ سيتم قراءة _chat.txt واستخراج الصور والتسجيلات الصوتية وربطها بالمرسل تلقائياً.'
                     : 'Parses official WhatsApp Export Chat ZIP archives (_chat.txt + attached images & voice notes) with deduplication.'}
                 </p>
               </div>
-              <label className="cursor-pointer w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-center flex items-center justify-center gap-2">
+              <label className="cursor-pointer w-full h-9 px-4 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-medium text-center flex items-center justify-center gap-2 transition-colors">
                 {isImporting ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
                 <span>{isAr ? 'اختيار ملف WhatsApp Chat .zip' : 'Select Chat .zip File'}</span>
                 <input type="file" accept=".zip" onChange={handleImportChatZip} className="hidden" />
               </label>
             </div>
 
-            {/* Option 2: Multi-file / Site Folder Drop */}
-            <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-xs space-y-3 flex flex-col justify-between">
+            <div className="bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-slate-800 rounded-lg p-5 space-y-3 flex flex-col justify-between">
               <div className="space-y-2">
-                <div className="w-10 h-10 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-700">
-                  <FolderOpen className="w-5 h-5" />
+                <div className="w-9 h-9 rounded-lg bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 flex items-center justify-center text-blue-700 dark:text-blue-400">
+                  <FolderOpen className="w-4 h-4" />
                 </div>
-                <h3 className="font-black text-sm text-slate-900">
+                <h3 className="font-semibold text-sm text-slate-900 dark:text-white">
                   {isAr ? 'استيراد صور وتسجيلات صوتية مباشرة' : 'Site Folder / Batch Media Drop'}
                 </h3>
-                <p className="text-slate-600 leading-relaxed">
+                <p className="text-slate-600 dark:text-slate-400 leading-relaxed">
                   {isAr
                     ? 'اختر مجموعة صور أو رسائل صوتية (.ogg / .opus / .m4a / .mp3) ليتم حفظ الصور فوراً داخل المعرض وتفريغ الصوتيات.'
                     : 'Select multiple field photos or voice notes (.ogg, .opus, .m4a, .mp3) straight into Gallery & Intake.'}
                 </p>
               </div>
-              <label className="cursor-pointer w-full py-2.5 px-4 rounded-xl bg-[#b47728] hover:bg-[#996521] text-white font-bold text-center flex items-center justify-center gap-2">
+              <label className="cursor-pointer w-full h-9 px-4 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-medium text-center flex items-center justify-center gap-2 transition-colors">
                 <Upload className="w-4 h-4" />
                 <span>{isAr ? 'اختيار صور وتسجيلات صوتية' : 'Select Photos & Audio'}</span>
                 <input
@@ -1411,70 +1482,139 @@ export const WhatsAppIntakeView: React.FC<WhatsAppIntakeViewProps> = ({
               </label>
             </div>
 
-            {/* Option 3: Official Webhook Pull */}
-            <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-xs space-y-3 flex flex-col justify-between">
-              <div className="space-y-2">
-                <div className="w-10 h-10 rounded-xl bg-indigo-50 border border-indigo-200 flex items-center justify-center text-indigo-700">
-                  <Globe className="w-5 h-5" />
+            <div className="bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-slate-800 rounded-lg p-5 space-y-3 flex flex-col justify-between">
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="w-9 h-9 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center text-slate-700 dark:text-slate-300">
+                    <Globe className="w-4 h-4" />
+                  </div>
+                  {webhookStatus && (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200">
+                      <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
+                      {webhookStatus.offlineDesktop
+                        ? (isAr ? 'وضع أوفلاين محلي' : 'Offline Mode')
+                        : webhookStatus.verifyTokenConfigured && webhookStatus.accessTokenConfigured
+                        ? (isAr ? 'جاهز للربط المباشر' : 'Meta Keys Ready')
+                        : (isAr ? 'مفاتيح Meta غير مضبوطة' : 'Meta Keys Pending')}
+                    </span>
+                  )}
                 </div>
-                <h3 className="font-black text-sm text-slate-900">
+                <h3 className="font-semibold text-sm text-slate-900 dark:text-white">
                   {isAr ? 'ربط Webhook (WhatsApp Business API)' : 'Business Cloud API Webhook Sync'}
                 </h3>
-                <p className="text-slate-600 leading-relaxed">
+                <p className="text-slate-600 dark:text-slate-400 leading-relaxed">
                   {isAr
-                    ? 'نقطة الاستقبال الفورية: /api/whatsapp/webhook — اسحب الرسائل الواردة تلقائياً عند تفعيل ربط Meta Business.'
-                    : 'Pull incoming webhook payloads from /api/whatsapp/inbox when Meta Cloud API is connected.'}
+                    ? 'انسخ رابط الـ Callback وضعه في لوحة مطوري Meta Business، ثم اسحب الرسائل أو اختبر الاستقبال فورياً.'
+                    : 'Copy the Callback URL into Meta Business App settings, then pull incoming payloads or test a simulated message.'}
                 </p>
+
+                <div className="flex items-center gap-1.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-md px-2.5 py-1.5">
+                  <code className="flex-1 truncate text-[11px] font-code text-slate-700 dark:text-slate-200" dir="ltr">
+                    {`${typeof window !== 'undefined' ? window.location.origin : ''}${webhookStatus?.webhookPath || '/api/whatsapp/webhook'}`}
+                  </code>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const fullUrl = `${window.location.origin}${webhookStatus?.webhookPath || '/api/whatsapp/webhook'}`;
+                      void navigator.clipboard?.writeText(fullUrl);
+                      setCopiedWebhookUrl(true);
+                      setTimeout(() => setCopiedWebhookUrl(false), 1800);
+                    }}
+                    className="h-6 px-2 rounded bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-medium inline-flex items-center gap-1 shrink-0"
+                  >
+                    {copiedWebhookUrl ? <Check className="w-3 h-3 text-emerald-600" /> : <Copy className="w-3 h-3" />}
+                    <span>{copiedWebhookUrl ? (isAr ? 'تم النسخ' : 'Copied') : (isAr ? 'نسخ الرابط' : 'Copy')}</span>
+                  </button>
+                </div>
+
+                {webhookStatus && !webhookStatus.offlineDesktop && (
+                  <div className="grid grid-cols-2 gap-1.5 text-[11px] pt-0.5">
+                    <div className="px-2 py-1 rounded bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                      <span className="text-slate-500">Verify Token</span>
+                      <span className={webhookStatus.verifyTokenConfigured ? 'text-emerald-600 font-semibold' : 'text-amber-600 font-semibold'}>
+                        {webhookStatus.verifyTokenConfigured ? (isAr ? 'مفعل' : 'Set') : (isAr ? 'ناقص' : 'Missing')}
+                      </span>
+                    </div>
+                    <div className="px-2 py-1 rounded bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                      <span className="text-slate-500">Access Token</span>
+                      <span className={webhookStatus.accessTokenConfigured ? 'text-emerald-600 font-semibold' : 'text-amber-600 font-semibold'}>
+                        {webhookStatus.accessTokenConfigured ? (isAr ? 'مفعل' : 'Set') : (isAr ? 'ناقص' : 'Missing')}
+                      </span>
+                    </div>
+                    <div className="px-2 py-1 rounded bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                      <span className="text-slate-500">App Secret</span>
+                      <span className={webhookStatus.appSecretConfigured ? 'text-emerald-600 font-semibold' : 'text-slate-400 font-semibold'}>
+                        {webhookStatus.appSecretConfigured ? (isAr ? 'مفعل' : 'Set') : (isAr ? 'اختياري' : 'Optional')}
+                      </span>
+                    </div>
+                    <div className="px-2 py-1 rounded bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                      <span className="text-slate-500">Gemini AI</span>
+                      <span className={webhookStatus.aiConfigured ? 'text-emerald-600 font-semibold' : 'text-amber-600 font-semibold'}>
+                        {webhookStatus.aiConfigured ? (isAr ? 'مفعل' : 'Ready') : (isAr ? 'بديل محلي' : 'Fallback')}
+                      </span>
+                    </div>
+                  </div>
+                )}
               </div>
-              <button
-                onClick={handlePullWebhookInbox}
-                disabled={isImporting}
-                className="w-full py-2.5 px-4 rounded-xl bg-[#0f2237] hover:bg-[#1a385c] text-white font-bold flex items-center justify-center gap-2"
-              >
-                <RefreshCw className={`w-4 h-4 ${isImporting ? 'animate-spin' : ''}`} />
-                <span>{isAr ? 'فحص وسحب رسائل Webhook' : 'Pull Webhook Inbox'}</span>
-              </button>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={handlePullWebhookInbox}
+                  disabled={isImporting}
+                  className="h-9 px-3 rounded-lg bg-slate-900 dark:bg-slate-800 hover:bg-slate-800 dark:hover:bg-slate-700 text-white font-medium flex items-center justify-center gap-1.5 transition-colors"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${isImporting ? 'animate-spin' : ''}`} />
+                  <span>{isAr ? 'سحب الوارد' : 'Pull Inbox'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleSimulateWebhookMessage()}
+                  disabled={isImporting}
+                  className="h-9 px-3 rounded-lg border border-emerald-600/40 bg-emerald-50 dark:bg-emerald-950/30 hover:bg-emerald-100 dark:hover:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 font-medium flex items-center justify-center gap-1.5 transition-colors"
+                >
+                  <MessageSquare className="w-3.5 h-3.5" />
+                  <span>{isAr ? 'اختبار استقبال' : 'Test Webhook'}</span>
+                </button>
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        )}
 
-      {/* =================================================================== */}
-      {/* TAB 3: PROCESSED HISTORY                                            */}
-      {/* =================================================================== */}
-      {subTab === 'history' && (
-        <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-xs space-y-2 text-xs">
-          {processedItems.length === 0 ? (
-            <div className="py-12 text-center text-slate-400">
-              {isAr ? 'لا توجد رسائل تمت معالجتها بعد' : 'No processed items yet'}
-            </div>
-          ) : (
-            processedItems.map((item) => {
-              const disc = item.aiSuggestedDisciplineId ? discMap.get(item.aiSuggestedDisciplineId) : undefined;
-              return (
-                <div key={item.id} className="p-3 rounded-xl border border-slate-200 bg-slate-50 flex items-center justify-between gap-3">
-                  <div>
-                    <div className="font-bold text-slate-900 flex items-center gap-2">
-                      <FileCheck className="w-4 h-4 text-emerald-600" />
-                      <span>{item.senderName}</span>
-                      <span className="text-slate-400 font-mono text-[11px]">{item.receivedAt}</span>
-                      {disc && (
-                        <span className="px-1.5 py-0.2 rounded text-white text-[10px]" style={{ backgroundColor: disc.color }}>
-                          {disc.code}
-                        </span>
-                      )}
+        {/* TAB 3: PROCESSED HISTORY */}
+        {subTab === 'history' && (
+          <div className="bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-slate-800 rounded-lg p-4 space-y-2 text-xs">
+            {processedItems.length === 0 ? (
+              <div className="py-12 text-center text-slate-400 dark:text-slate-500">
+                {isAr ? 'لا توجد رسائل تمت معالجتها بعد' : 'No processed items yet'}
+              </div>
+            ) : (
+              processedItems.map((item) => {
+                const disc = item.aiSuggestedDisciplineId ? discMap.get(item.aiSuggestedDisciplineId) : undefined;
+                return (
+                  <div key={item.id} className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 flex items-center justify-between gap-3">
+                    <div>
+                      <div className="font-semibold text-slate-900 dark:text-white flex items-center gap-2">
+                        <FileCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                        <span>{item.senderName}</span>
+                        <span className="text-slate-400 font-code text-[11px]">{item.receivedAt}</span>
+                        {disc && (
+                          <span className="px-1.5 py-0.5 rounded text-white text-[10px] font-code" style={{ backgroundColor: disc.color }}>
+                            {disc.code}
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-slate-600 dark:text-slate-300 mt-0.5">{item.aiSuggestedTitle || item.rawText}</p>
                     </div>
-                    <p className="text-slate-700 mt-0.5">{item.aiSuggestedTitle || item.rawText}</p>
+                    <span className="px-2.5 py-1 rounded-md bg-white dark:bg-[#0F1623] border border-slate-200 dark:border-slate-700 font-code font-semibold text-slate-700 dark:text-slate-200">
+                      {item.status}
+                    </span>
                   </div>
-                  <span className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 font-mono font-bold text-slate-700">
-                    {item.status}
-                  </span>
-                </div>
-              );
-            })
-          )}
-        </div>
-      )}
+                );
+              })
+            )}
+          </div>
+        )}
+      </div>
     </div>
   );
 };

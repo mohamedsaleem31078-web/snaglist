@@ -27,34 +27,32 @@ def create_desktop_package():
     if os.path.exists("server.ts"):
         shutil.copy("server.ts", os.path.join(app_root, "server.ts"))
 
-    # Write Windows launcher BAT
+    # Write Windows silent VBS launcher
+    silent_vbs = """Option Explicit
+Dim fso, sh, curDir, htmlFile, url
+Set fso = CreateObject("Scripting.FileSystemObject")
+Set sh = CreateObject("WScript.Shell")
+curDir = fso.GetParentFolderName(fso.GetParentFolderName(WScript.ScriptFullName))
+htmlFile = fso.BuildPath(curDir, "dist\\index.html")
+url = "file:///" & Replace(htmlFile, "\\", "/")
+On Error Resume Next
+sh.Run "msedge.exe --app=" & Chr(34) & url & Chr(34) & " --window-size=1450,920", 1, False
+If Err.Number <> 0 Then
+  Err.Clear
+  sh.Run "chrome.exe --app=" & Chr(34) & url & Chr(34) & " --window-size=1450,920", 1, False
+End If
+If Err.Number <> 0 Then
+  Err.Clear
+  sh.Run Chr(34) & htmlFile & Chr(34), 1, False
+End If
+"""
+    with open(os.path.join(app_root, "scripts_installer", "launch_silent.vbs"), "w", encoding="utf-8") as f:
+        f.write(silent_vbs)
+
+    # Write Windows launcher BAT (invokes silent VBS cleanly)
     bat_content = """@echo off
-chcp 65001 > nul
-title المتحف المصري الكبير - برنامج إدارة الملاحظات
-cls
-echo ====================================================================
-echo    نظام إدارة ملاحظات ومخططات المتحف المصري الكبير GEM
-echo ====================================================================
-echo  جاري تشغيل البرنامج في نافذة سطح مكتب مستقلة (Desktop Standalone)...
-echo ====================================================================
-
-set "APP_FILE=%~dp0dist\\index.html"
-
-:: 1. Try launching in Microsoft Edge App Mode (Standalone native desktop window without browser URL bar)
-start "" msedge.exe --app="file:///%APP_FILE:\\=/%" --window-size=1450,920
-if %ERRORLEVEL% EQU 0 goto :LAUNCHED
-
-:: 2. Try launching in Google Chrome App Mode
-start "" chrome.exe --app="file:///%APP_FILE:\\=/%" --window-size=1450,920
-if %ERRORLEVEL% EQU 0 goto :LAUNCHED
-
-:: 3. Fallback to default browser
-start "" "%APP_FILE%"
-
-:LAUNCHED
-echo [✓] تم تشغيل البرنامج بنجاح.
-timeout /t 2 > nul
-exit
+wscript.exe //nologo "%~dp0scripts_installer\\launch_silent.vbs"
+exit /b 0
 """
     with open(os.path.join(app_root, "تشغيل_برنامج_المتحف_المصري_الكبير.bat"), "w", encoding="utf-8") as f:
         f.write(bat_content)
@@ -63,32 +61,25 @@ exit
     installer_bat = """@echo off
 chcp 65001 > nul
 title تثبيت أيقونة البرنامج على سطح المكتب
-cls
-echo ====================================================================
-echo    تثبيت أيقونة المتحف المصري الكبير على سطح المكتب
-echo ====================================================================
 cscript //nologo "%~dp0scripts_installer\\create_desktop_shortcut.vbs"
-echo.
-echo [✓] تم الانتهاء بنجاح. يمكنك الآن تشغيل البرنامج مباشرة من سطح المكتب!
-pause
-exit
+exit /b 0
 """
     with open(os.path.join(app_root, "تثبيت_واختصار_سطح_المكتب.bat"), "w", encoding="utf-8") as f:
         f.write(installer_bat)
 
-    # Write VBS script to create Desktop shortcut
+    # Write VBS script to create Desktop shortcut (hidden WindowStyle 0 targeting silent VBS)
     vbs_content = """Set oWS = WScript.CreateObject("WScript.Shell")
 sDesktop = oWS.SpecialFolders("Desktop")
 sLinkFile = sDesktop & "\\المتحف المصري الكبير - GEM Construction Management.lnk"
 Set oLink = oWS.CreateShortcut(sLinkFile)
 sCurrentDir = oWS.CurrentDirectory
-oLink.TargetPath = sCurrentDir & "\\تشغيل_برنامج_المتحف_المصري_الكبير.bat"
+oLink.TargetPath = sCurrentDir & "\\scripts_installer\\launch_silent.vbs"
 oLink.WorkingDirectory = sCurrentDir
 oLink.Description = "نظام إدارة ملاحظات ومخططات المتحف المصري الكبير"
 If CreateObject("Scripting.FileSystemObject").FileExists(sCurrentDir & "\\dist\\favicon.ico") Then
     oLink.IconLocation = sCurrentDir & "\\dist\\favicon.ico,0"
 End If
-oLink.WindowStyle = 1
+oLink.WindowStyle = 0
 oLink.Save
 MsgBox "تم تثبيت واختصار البرنامج بنجاح على سطح المكتب بشعار المتحف المصري الكبير!" & vbCrLf & vbCrLf & "المسار: " & sLinkFile, 64, "المتحف المصري الكبير - تثبيت سطح المكتب"
 """

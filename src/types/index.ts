@@ -1,3 +1,5 @@
+import type { GEMRecordState } from '../domain/domainState';
+
 export type ObservationStatus =
   | 'open'
   | 'in_progress'
@@ -8,6 +10,12 @@ export type ObservationStatus =
   | 'distributed';
 
 export type ObservationPriority = 'critical' | 'high' | 'medium' | 'low';
+
+export type ObservationReviewStage =
+  | 'open'
+  | 'contractor_fixed'
+  | 'consultant_verified'
+  | 'closed';
 
 export interface Discipline {
   id: string;
@@ -21,27 +29,66 @@ export interface Discipline {
   currentSequence: number;
 }
 
+export interface PhotoSvgAnnotation {
+  id: string;
+  kind: 'pen' | 'arrow' | 'double_arrow' | 'rect' | 'circle' | 'ellipse' | 'line' | 'cloud' | 'text' | 'highlight';
+  points: { x: number; y: number }[]; // normalized 0..100 coordinates on original image
+  color: string;
+  strokeWidth: number;
+  fillOpacity?: number;
+  text?: string;
+  fontSize?: number;
+}
+
 export interface PhotoAnnotation {
   id: string;
   originalUrl: string;
   annotatedUrl?: string;
   markedUpUrl?: string;
+  svgAnnotations?: PhotoSvgAnnotation[];
+  thumbnailUrl?: string;
+  storagePath?: string;
+  downloadUrl?: string;
+  mimeType?: string;
+  sizeBytes?: number;
+  width?: number;
+  height?: number;
+  checksum?: string;
+  uploadedBy?: string;
+  uploadProgress?: number;
   caption?: string;
   uploadedAt: string;
+  stage?: 'before' | 'after' | 'reopen';
 }
 
 export type AnnotationShapeType =
   | 'pin'
   | 'rect'
   | 'circle'
+  | 'ellipse'
+  | 'diamond'
+  | 'star'
   | 'polygon'
+  | 'polyline'
+  | 'triangle'
+  | 'double_arrow'
+  | 'callout'
+  | 'textbox'
+  | 'ruler'
+  | 'dimension'
+  | 'centerline'
+  | 'area_measure'
   | 'line'
   | 'arrow'
   | 'freehand'
   | 'cloud'
   | 'text'
   | 'highlight_area'
-  | 'water_area';
+  | 'water_area'
+  | 'check_mark'
+  | 'cross_mark'
+  | 'hazard_zone'
+  | 'stamp_badge';
 
 export interface PinAnnotationShape {
   id?: string;
@@ -52,17 +99,36 @@ export interface PinAnnotationShape {
   strokeWidth?: number;
   fillOpacity?: number;
   strokeOpacity?: number;
-  lineStyle?: 'solid' | 'dashed' | 'dotted';
+  lineStyle?: 'solid' | 'dashed' | 'dotted' | 'dash_dot';
+  hatch?: 'none' | 'diagonal' | 'cross' | 'dots';
   hasGlow?: boolean;
   text?: string;
   textContent?: string;
   fontSize?: number;
 }
 
+export type MobileTargetModule = 'snaglist' | 'photo_report' | 'ir' | 'gallery';
+
+export interface ObservationComment {
+  id: string;
+  authorName: string;
+  text: string;
+  createdAt: number;
+}
+
+export interface GpsCoords {
+  lat: number;
+  lng: number;
+  accuracy?: number;
+  capturedAt?: string;
+}
+
 export interface Observation {
   id: string;
   serialNumber: string; // e.g. ARC-001, CIV-002
   disciplineId: string;
+  subDiscipline?: string; // e.g. رخام، ستانلس، زلط، نخيل
+  targetModule?: MobileTargetModule;
   title: string; // وصف الملاحظة المختصر / نوع البند
   description: string;
   locationZone: string; // e.g. 'Piazza', 'Ticketing D13'
@@ -71,12 +137,17 @@ export interface Observation {
     x: number; // percentage (0 - 100)
     y: number; // percentage (0 - 100)
   };
+  gpsCoords?: GpsCoords;
   annotationShape?: PinAnnotationShape;
   extraShapes?: PinAnnotationShape[];
   pinCustomText?: string;
   contractor?: string;
+  assignedTo?: string;
   status: ObservationStatus;
+  reviewStage?: ObservationReviewStage;
   priority?: ObservationPriority;
+  tags?: string[];
+  comments?: ObservationComment[];
   photos: PhotoAnnotation[];
   createdAt: string;
   dueDate?: string;
@@ -91,6 +162,11 @@ export interface Observation {
   updatedAt?: string;
   sourceDevice?: 'mobile_field' | 'desktop_pc' | 'web';
   syncStatus?: 'local_only' | 'pending_sync' | 'synced';
+  revision?: number;
+  baseRevision?: number;
+  clientOperationId?: string;
+  state?: GEMRecordState;
+  customFields?: Record<string, string>;
 }
 
 // Daily Field Photo in the Gallery
@@ -98,22 +174,36 @@ export interface DailyPhoto {
   id: string;
   url: string;
   thumbnailUrl?: string;
+  storagePath?: string;
+  mimeType?: string;
+  sizeBytes?: number;
+  width?: number;
+  height?: number;
+  checksum?: string;
+  uploadedBy?: string;
   date: string; // YYYY-MM-DD
   time: string; // HH:mm
   zone: string;
   disciplineId?: string;
+  subDiscipline?: string;
+  targetModule?: MobileTargetModule;
   caption?: string;
   tags?: string[];
   annotatedUrl?: string;
+  svgAnnotations?: PhotoSvgAnnotation[];
   // Extended V6 metadata
   material?: string;
   workCategory?: string;
   source?: 'site_camera' | 'whatsapp' | 'consultant' | 'contractor' | 'archive';
   keywords?: string[];
   linkedObservationId?: string;
+  linkedSerialNumber?: string;
   linkedIrReference?: string;
   updatedAt?: string;
   syncStatus?: 'local_only' | 'pending_sync' | 'synced';
+  revision?: number;
+  clientOperationId?: string;
+  state?: GEMRecordState;
 }
 
 // Visual Photo Report Card
@@ -125,13 +215,27 @@ export interface PhotoReportCard {
   location: string;
   contractor: string;
   status: ObservationStatus;
-  priority: ObservationPriority;
+  priority?: ObservationPriority;
   actionRequired: string;
 }
+
+export type PhotoReportTemplateId =
+  | 'gem_pmc_classic'
+  | 'procore_table_log'
+  | 'planradar_two_col'
+  | 'fieldwire_single_detail'
+  | 'dalux_compact_6grid'
+  | 'autodesk_executive_brief';
 
 // Visual Photo Report Template / Document
 export interface PhotoReportDocument {
   id: string;
+  templateId?: PhotoReportTemplateId;
+  customFormId?: string;
+  customFormName?: string;
+  customFormHtml?: string;
+  customFormBgUrl?: string;
+  showBrandedLogos?: boolean;
   titleAr: string;
   titleEn: string;
   reportNumber: string;
@@ -263,9 +367,11 @@ export interface PinStyleConfig {
 export interface ColumnVisibility {
   serial: boolean;
   discipline: boolean;
+  subDiscipline?: boolean;
   location: boolean;
   description: boolean;
   contractor: boolean;
+  assignedTo?: boolean;
   photos: boolean;
   priority: boolean;
   status: boolean;
@@ -320,15 +426,23 @@ export interface PrintSettings {
   includeMetadata: boolean;
   includeSummaryStats: boolean;
   includePageNumbers?: boolean;
+  showRowNumbers?: boolean;
+  fitToPage?: boolean;
   marginsMm?: PrintMargins;
   fontSizePt?: number;
   fitScalePercent?: number;
   showBorders?: boolean;
+  colorCodedRows?: boolean;
+  framelessPhotos?: boolean;
   fieldOrder?: string[];
   selectedDisciplineId: string | 'all';
-  selectedStatus: ObservationStatus | 'all';
+  selectedStatus: ObservationStatus | 'all' | 'overdue';
+  onlyOverdue?: boolean;
+  groupBy?: 'none' | 'zone' | 'discipline' | 'contractor' | 'overdue' | 'priority';
   dateFrom?: string;
   dateTo?: string;
+  includeDrafts?: boolean;
+  includeUnpublished?: boolean;
   columnVisibility: ColumnVisibility;
 }
 
@@ -405,11 +519,17 @@ export interface IRPhotoPageItem {
   id: string;
   url: string;
   caption: string;
+  widthPct?: number;
+  heightPx?: number;
+  align?: 'left' | 'center' | 'right' | 'full';
+  locked?: boolean;
 }
 
 export interface IRPhotoAppendixPage {
   id: string;
   pageTitle?: string;
+  layoutCols?: 1 | 2 | 3 | 4;
+  photosPerPage?: 1 | 2 | 3 | 4 | 6 | 8;
   items: IRPhotoPageItem[];
 }
 
@@ -608,7 +728,10 @@ export type AuditAction =
   | 'status_change'
   | 'export'
   | 'import'
+  | 'submit'
+  | 'publish'
   | 'approve'
+  | 'conflict_resolve'
   | 'issue_snapshot';
 
 export interface AuditLogEntry {
@@ -620,21 +743,134 @@ export interface AuditLogEntry {
   targetLabel: string;
   details?: string;
   user: string;
+  revision?: number;
+  scope?: string;
+  clientOperationId?: string;
+}
+
+export interface MobileAppConfig {
+  defaultModule: MobileTargetModule;
+  autoClassifyVoice: boolean;
+  requireMapPinForSnag: boolean;
+  defaultZoom: number;
+  showDrawToolsOnMobile: boolean;
+  batchManualSyncOnly: boolean;
+  autoSyncOnOnline?: boolean;
+}
+
+export interface CadDefaultsConfig {
+  defaultShapeColor: string;
+  defaultFillColor: string;
+  defaultFillOpacity: number;
+  defaultStrokeWidth: number;
+  showGridOverlay?: boolean;
+  showRulerLabels?: boolean;
+  blueprintWidthMeters?: number;
+}
+
+export type TeamWorkspaceRole = 'owner' | 'consultant' | 'site_engineer' | 'viewer';
+
+export interface TeamWorkspaceConfig {
+  mode: 'personal' | 'team';
+  workspaceId?: string;
+  workspaceName?: string;
+  joinCode?: string;
+  role?: TeamWorkspaceRole;
+}
+
+export interface AIToolPermissions {
+  readProjectData: boolean;
+  createObservations: boolean;
+  editObservations: boolean;
+  translateAndPolish: boolean;
+  routePhotos: boolean;
+  triggerSyncAndReports: boolean;
+}
+
+export interface AIToolBridgeConfig {
+  enabled: boolean;
+  connectorName: string;
+  bridgeToken?: string;
+  permissions: AIToolPermissions;
+  lastCommandAt?: string;
 }
 
 export interface SystemSettings {
   appName: string;
-  theme: 'light';
+  theme: 'light' | 'slate_navy' | 'dark';
+  accentColor?: 'amber' | 'emerald' | 'indigo' | 'crimson';
+  fontFamily?: 'cairo' | 'ibm' | 'tajawal' | 'almarai';
+  fontSizeScale?: 'sm' | 'md' | 'lg';
   language: 'ar' | 'en';
   userName?: string;
   autoSaveIntervalMs: number;
   enableSoundAlerts: boolean;
+  duplicateCheckEnabled?: boolean;
+  strictValidationEnabled?: boolean;
   pinStyle: PinStyleConfig;
   columnVisibility: ColumnVisibility;
   toolbar: ToolbarConfig;
   customLocations: string[];
   customContractors: string[];
+  customSubDisciplines?: Record<string, string[]>;
+  customLabels?: Record<string, string>;
+  mobileConfig?: MobileAppConfig;
+  aiToolBridge?: AIToolBridgeConfig;
+  cadDefaults?: CadDefaultsConfig;
+  printDefaults?: Partial<PrintSettings>;
+  teamWorkspace?: TeamWorkspaceConfig;
   irResultMeanings?: IRResultDefinition[];
+  customAiCss?: string;
+  preferredAiProvider?: string;
+  aiAutoFailover?: boolean;
+  customColumns?: CustomTableColumn[];
+  columnLabelOverrides?: Record<string, string>;
+}
+
+export interface CustomTableColumn {
+  id: string;
+  labelAr: string;
+  labelEn: string;
+  type: 'date' | 'text' | 'number';
+  visible: boolean;
+  defaultValue?: string;
+}
+
+// =========================================================================
+// DOCUMENT CONTROL LIGHT (Shop Drawings, Submittals, Method Statements, RFI)
+// =========================================================================
+
+export type ProjectDocumentType = 'shop_drawing' | 'submittal' | 'method_statement' | 'rfi';
+
+export type ProjectDocumentStatus = 'draft' | 'submitted' | 'approved' | 'approved_with_comments' | 'revise_resubmit' | 'rejected';
+
+export interface ProjectDocumentRevision {
+  rev: string;
+  date: string;
+  status: ProjectDocumentStatus;
+  notes?: string;
+  updatedBy?: string;
+}
+
+export interface ProjectDocument {
+  id: string;
+  docNumber: string;
+  docType: ProjectDocumentType;
+  title: string;
+  disciplineId: string;
+  zone: string;
+  revision: string;
+  status: ProjectDocumentStatus;
+  submittedDate: string;
+  reviewedDate?: string;
+  contractor?: string;
+  reviewerNotes?: string;
+  fileUrl?: string;
+  fileName?: string;
+  linkedObservationIds?: string[];
+  linkedIrIds?: string[];
+  revisionHistory?: ProjectDocumentRevision[];
+  updatedAt: string;
 }
 
 export type AppTabId =
@@ -642,11 +878,10 @@ export type AppTabId =
   | 'mobile_field'
   | 'plan'
   | 'table'
-  | 'planning'
-  | 'photo_studio'
-  | 'gallery'
-  | 'letters'
   | 'ir'
-  | 'whatsapp'
   | 'reports'
+  | 'photo_reports'
+  | 'gallery'
+  | 'planning'
+  | 'letters'
   | 'settings';

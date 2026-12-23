@@ -16,12 +16,26 @@ export const INITIAL_PROJECT: ProjectMetadata = {
   logoUrl: '/assets/aistudio/gem_official_logo.jpg',
 };
 
+export const DEFAULT_SUB_DISCIPLINES: Record<string, string[]> = {
+  arch: ['رخام وتريستا', 'ستانلس ستيل', 'ألومنيوم وزجاج', 'تكسيات حجرية', 'دهانات', 'فواصل تمدد'],
+  civ: ['خرسانة وميول', 'إنترلوك وبردورات', 'أسفلت وطرق', 'عزل مائي', 'مطابق وصرف أمطار'],
+  mech: ['شبكات ري', 'صرف ومطابق', 'نوافير ومضخات', 'تكييف وتهوية', 'شبكات حريق'],
+  elec: ['إنارة ديكورية', 'كابلات مسارات', 'لوحات توزيع', 'تأريض', 'كشافات غاطسة'],
+  land: ['نخيل وأشجار', 'زلط وحصى', 'نجيل ومغطيات تربة', 'جيوجريد', 'أحواض زراعية', 'فواصل تريم'],
+  struct: ['منشآت معدنية', 'مظلات وبرجولات', 'لحامات وعزم ربط', 'أساسات وقواعد'],
+};
+
 export const INITIAL_SYSTEM_SETTINGS: SystemSettings = {
   appName: 'GEM Construction Management System',
   theme: 'light',
+  accentColor: 'amber',
+  fontFamily: 'ibm',
+  fontSizeScale: 'md',
   language: 'ar',
   autoSaveIntervalMs: 5000,
   enableSoundAlerts: true,
+  duplicateCheckEnabled: true,
+  strictValidationEnabled: true,
   pinStyle: {
     shape: 'needle_dot',
     size: 'micro',
@@ -35,6 +49,7 @@ export const INITIAL_SYSTEM_SETTINGS: SystemSettings = {
   columnVisibility: {
     serial: true,
     discipline: true,
+    subDiscipline: true,
     location: true,
     description: true,
     contractor: false,
@@ -59,6 +74,8 @@ export const INITIAL_SYSTEM_SETTINGS: SystemSettings = {
   },
   customLocations: [
     'Piazza',
+    'Recreation Garden',
+    'Sculpture Garden',
     'Ticketing Piazza D13',
     'Main Esplanade',
     'Fountain WF-P19A',
@@ -76,6 +93,52 @@ export const INITIAL_SYSTEM_SETTINGS: SystemSettings = {
     'Landscape Specialist Contractor',
     'Façade & Cladding Subcontractor',
   ],
+  customSubDisciplines: DEFAULT_SUB_DISCIPLINES,
+  customLabels: {
+    punchListTitle: 'سجل وحصر الملاحظات الهندسية',
+    mobileAppName: 'تطبيق الموقع — GEM',
+  },
+  mobileConfig: {
+    defaultModule: 'snaglist',
+    autoClassifyVoice: true,
+    requireMapPinForSnag: true,
+    defaultZoom: 1,
+    showDrawToolsOnMobile: true,
+    batchManualSyncOnly: false,
+    autoSyncOnOnline: true,
+  },
+  aiToolBridge: {
+    enabled: true,
+    connectorName: 'GEM AI Agent Bridge',
+    bridgeToken: 'gem-ai-bridge-v1',
+    permissions: {
+      readProjectData: true,
+      createObservations: true,
+      editObservations: true,
+      translateAndPolish: true,
+      routePhotos: true,
+      triggerSyncAndReports: true,
+    },
+  },
+  cadDefaults: {
+    defaultShapeColor: '#dc2626',
+    defaultFillColor: '#f59e0b',
+    defaultFillOpacity: 0.22,
+    defaultStrokeWidth: 2.5,
+    showGridOverlay: false,
+    showRulerLabels: true,
+  },
+  printDefaults: {
+    paperSize: 'a4',
+    orientation: 'portrait',
+    marginsMm: { top: 10, right: 10, bottom: 10, left: 10 },
+    fontSizePt: 10,
+    fitScalePercent: 100,
+    fitToPage: true,
+    showBorders: true,
+    showRowNumbers: true,
+    includePageNumbers: true,
+  },
 };
 
 export const INITIAL_DISCIPLINES: Discipline[] = [
@@ -88,7 +151,7 @@ export const INITIAL_DISCIPLINES: Discipline[] = [
     bgLight: '#ffedd5',
     border: '#f97316',
     icon: 'Building2',
-    currentSequence: 7,
+    currentSequence: 15,
   },
   {
     id: 'civ',
@@ -99,7 +162,7 @@ export const INITIAL_DISCIPLINES: Discipline[] = [
     bgLight: '#fef3c7',
     border: '#a16207',
     icon: 'HardHat',
-    currentSequence: 2,
+    currentSequence: 9,
   },
   {
     id: 'mech',
@@ -110,7 +173,7 @@ export const INITIAL_DISCIPLINES: Discipline[] = [
     bgLight: '#e0f2fe',
     border: '#0ea5e9',
     icon: 'Wrench',
-    currentSequence: 1,
+    currentSequence: 7,
   },
   {
     id: 'elec',
@@ -121,7 +184,7 @@ export const INITIAL_DISCIPLINES: Discipline[] = [
     bgLight: '#fef9c3',
     border: '#facc15',
     icon: 'Zap',
-    currentSequence: 5,
+    currentSequence: 8,
   },
   {
     id: 'land',
@@ -132,7 +195,7 @@ export const INITIAL_DISCIPLINES: Discipline[] = [
     bgLight: '#dcfce7',
     border: '#22c55e',
     icon: 'Trees',
-    currentSequence: 5,
+    currentSequence: 6,
   },
   {
     id: 'struct',
@@ -143,7 +206,7 @@ export const INITIAL_DISCIPLINES: Discipline[] = [
     bgLight: '#ede9fe',
     border: '#8b5cf6',
     icon: 'Layers',
-    currentSequence: 1,
+    currentSequence: 5,
   },
 ];
 
@@ -169,434 +232,202 @@ export const createSampleInspectionImage = (title: string, tag: string, color: s
   return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
 };
 
-export const INITIAL_OBSERVATIONS: Observation[] = [
-  {
-    id: 'obs-001',
-    serialNumber: 'ARC-001',
-    disciplineId: 'arch',
-    title: 'Marble tile chipped corner',
-    description: 'لوحظ وجود كسر وتآكل في زاوية بلاطة الرخام التريستا بالمدخل الرئيسي لساحة البلازا بالقرب من المدخل 3. يلزم الفك والاستبدال ببلاطة سليمة ومعتمدة.',
-    locationZone: 'Piazza',
-    drawingReference: 'GEMIII-PL-CS-LP-BD-DWG-ES-920635',
-    pin: { x: 55.4, y: 52.1 },
-    contractor: 'Specialist Stone & Marble Subcontractor',
-    status: 'open',
-    priority: 'high',
-    photos: [
-      {
-        id: 'p-01',
-        originalUrl: createSampleInspectionImage('Marble tile chipped corner', 'ARC-001', '#ea580c'),
-        caption: 'كسر واضح في الحافة الرخامية 15 مم يتطلب استبدال البلاطة كاملة',
-        uploadedAt: '2026-11-08 09:30',
-      },
-    ],
-    createdAt: '2026-11-08',
-    dueDate: '2026-11-15',
-    inspectorName: 'م. سامح إبراهيم (استشاري إيهاب EHAF)',
-    inspectorNotes: 'عدم القبول بأي معالجة إيبوكسي سطحية، يلزم التغيير الكامل للبلاطة.',
-    contractorResponse: 'تم توفير بلاطة مطابقة من محجر الجلالة وسيتم التركيب خلال 48 ساعة.',
-    ageDays: 2,
-  },
-  {
-    id: 'obs-002',
-    serialNumber: 'ARC-002',
-    disciplineId: 'arch',
-    title: 'Marble joints have inconsistent width',
-    description: 'تفاوت في اتساع العراميس وفواصل التمدد بين بلاطات الرخام من 2 مم إلى 7 مم بصورة غير مطابقة للمواصفات المعمارية المعتمدة.',
-    locationZone: 'Piazza',
-    drawingReference: 'GEMIII-PL-CS-LP-BD-DWG-ES-920635',
-    pin: { x: 48.2, y: 44.5 },
-    contractor: 'BESIX - ORASCOM JV',
-    status: 'in_progress',
-    priority: 'medium',
-    photos: [
-      {
-        id: 'p-02',
-        originalUrl: createSampleInspectionImage('Marble joints inconsistent width', 'ARC-002', '#ea580c'),
-        caption: 'اختلاف واضح في مقاس الفواصل على امتداد خط الرؤية',
-        uploadedAt: '2026-11-07 11:20',
-      },
-    ],
-    createdAt: '2026-11-07',
-    dueDate: '2026-11-14',
-    inspectorName: 'م. أحمد الشريف (استشاري إيهاب EHAF)',
-    contractorResponse: 'جاري إعادة ضبط وتربيع الفواصل واستخدام كلبسات توحيد المقاس.',
-    ageDays: 3,
-  },
-  {
-    id: 'obs-003',
-    serialNumber: 'ARC-003',
-    disciplineId: 'arch',
-    title: 'Uneven finish levels between marble tiles',
-    description: 'عدم استواء مناسيب التشطيب ووجود بروزات بين البلاطات المتجاورة تزيد عن 3 مم تعيق حركة المشاة.',
-    locationZone: 'Piazza',
-    drawingReference: 'GEMIII-PL-CS-LP-BD-DWG-ES-920635',
-    pin: { x: 38.0, y: 60.3 },
-    contractor: 'Specialist Stone & Marble Subcontractor',
-    status: 'verified',
-    priority: 'high',
-    photos: [
-      {
-        id: 'p-03',
-        originalUrl: createSampleInspectionImage('Uneven finish levels', 'ARC-003', '#0d9488'),
-        caption: 'تم جلي وضبط المناسيب وتم التحقق منها بميزان القدة 3 متر',
-        uploadedAt: '2026-11-05 14:00',
-      },
-    ],
-    createdAt: '2026-11-05',
-    dueDate: '2026-11-12',
-    inspectorName: 'م. طارق كمال (EHAF)',
-    inspectorNotes: 'تمت المعاينة والتحقق والمطابقة مقبولة فنياً.',
-    contractorResponse: 'تم جلي السطح وتلميعه ومعالجة الفروقات.',
-    ageDays: 5,
-  },
-  {
-    id: 'obs-004',
-    serialNumber: 'ARC-004',
-    disciplineId: 'arch',
-    title: 'Visible staining on newly installed marble',
-    description: 'ظهور بقع صدأ ورطوبة وتغير لون البلاطات ناتج عن تسرب مياه غير معالجة أسفل المونة.',
-    locationZone: 'Piazza',
-    drawingReference: 'GEMIII-PL-CS-LP-BD-DWG-ES-920635',
-    pin: { x: 62.1, y: 39.4 },
-    contractor: 'Orascom Construction (Finishes)',
-    status: 'reopened',
-    priority: 'critical',
-    photos: [
-      {
-        id: 'p-04',
-        originalUrl: createSampleInspectionImage('Visible staining on marble', 'ARC-004', '#8b5cf6'),
-        caption: 'البقع عادت للظهور بعد التنظيف السطحي مما يؤكد وجود مصدر تسريب دفين',
-        uploadedAt: '2026-11-04 16:30',
-      },
-    ],
-    createdAt: '2026-11-04',
-    dueDate: '2026-11-10',
-    inspectorName: 'م. سامح إبراهيم (EHAF)',
-    inspectorNotes: 'أُعيد فتح الملاحظة لعدم معالجة أصل المشكلة وهو تسريب مياه الصرف التحتي.',
-    contractorResponse: 'سيتم فك البلاطات وكشف طبقة العزل وإعادة فحصها هيدروستاتيكياً.',
-    ageDays: 6,
-  },
-  {
-    id: 'obs-005',
-    serialNumber: 'ARC-005',
-    disciplineId: 'arch',
-    title: 'Granite skirting joint sealant gap',
-    description: 'عدم اكتمال حقن السيليكون الإنشائي المقاوم للعوامل الجوية في الوزرات الرخامية المحيطة بالأعمدة.',
-    locationZone: 'Piazza',
-    drawingReference: 'GEMIII-PL-CS-LP-BD-DWG-ES-920635',
-    pin: { x: 30.5, y: 55.0 },
-    contractor: 'Specialist Stone & Marble Subcontractor',
-    status: 'closed',
-    priority: 'low',
-    photos: [
-      {
-        id: 'p-05',
-        originalUrl: createSampleInspectionImage('Skirting joint sealant gap', 'ARC-005', '#16a34a'),
-        caption: 'تم الانتهاء من الحقن بمادة SikaHyflex المعتمدة واعتمدها الاستشاري',
-        uploadedAt: '2026-10-28 10:00',
-      },
-    ],
-    createdAt: '2026-10-28',
-    dueDate: '2026-11-02',
-    closedAt: '2026-11-01',
-    inspectorName: 'م. أحمد الشريف (EHAF)',
-    inspectorNotes: 'تم الإغلاق بعد الفحص النهائي واعتماد الجودة.',
-    ageDays: 13,
-  },
-  {
-    id: 'obs-006',
-    serialNumber: 'ARC-006',
-    disciplineId: 'arch',
-    title: 'Anti-slip grooving missing on entrance ramps',
-    description: 'عدم تنفيذ حزوز مانع الانزلاق (Grooving) على منحدرات ذوي الهمم عند البوابة الجنوبية.',
-    locationZone: 'Ticketing Piazza D13',
-    drawingReference: 'GEMIII-PL-CS-LP-BD-DWG-ES-920635',
-    pin: { x: 72.3, y: 48.0 },
-    contractor: 'BESIX - ORASCOM JV',
-    status: 'disputed',
-    priority: 'high',
-    photos: [],
-    createdAt: '2026-11-03',
-    dueDate: '2026-11-09',
-    inspectorName: 'م. طارق كمال (EHAF)',
-    inspectorNotes: 'المقاول يدعي أن الحزوز غير مدرجة في مقايسة الأعمال الأصلية ولكنها شرط بكود الإتاحة.',
-    contractorResponse: 'تم تقديم طلب تغيير (Variation Order) للمالك للدراسة.',
-    ageDays: 7,
-  },
-  {
-    id: 'obs-007',
-    serialNumber: 'ARC-007',
-    disciplineId: 'arch',
-    title: 'Expansion joint cover plate loose',
-    description: 'ارتخاء مسامير التثبيت لغطاء فاصل التمدد المعدني الفاصل بين مبنى التذاكر والساحة.',
-    locationZone: 'Ticketing Piazza D13',
-    drawingReference: 'GEMIII-PL-CS-LP-BD-DWG-ES-920635',
-    pin: { x: 70.0, y: 56.5 },
-    contractor: 'BESIX - ORASCOM JV',
-    status: 'open',
-    priority: 'medium',
-    photos: [],
-    createdAt: '2026-11-06',
-    dueDate: '2026-11-13',
-    inspectorName: 'م. سامح إبراهيم (EHAF)',
-    ageDays: 4,
-  },
-  {
-    id: 'obs-008',
-    serialNumber: 'CIV-001',
-    disciplineId: 'civ',
-    title: 'Settlement in paver sub-base near MH-14',
-    description: 'هبوط موضعي في طبقة الأساس الحبيبي أسفل بلاطات الإنترلوك حول مطبق الصرف 14.',
-    locationZone: 'Main Esplanade',
-    drawingReference: 'GEMIII-PL-CS-LP-BD-DWG-ES-920635',
-    pin: { x: 44.8, y: 72.1 },
-    contractor: 'BESIX - ORASCOM JV',
-    status: 'open',
-    priority: 'critical',
-    photos: [],
-    createdAt: '2026-11-01',
-    dueDate: '2026-11-08',
-    inspectorName: 'م. كريم بدر (EHAF)',
-    ageDays: 9,
-  },
-  {
-    id: 'obs-009',
-    serialNumber: 'CIV-002',
-    disciplineId: 'civ',
-    title: 'Curbstone hairline cracking at bus terminal',
-    description: 'شروخ شعرية في عدد 6 بردورات خرسانية مسبقة الصب نتيجة صدمة معدات الرصف.',
-    locationZone: 'Main Esplanade',
-    drawingReference: 'GEMIII-PL-CS-LP-BD-DWG-ES-920635',
-    pin: { x: 50.5, y: 78.4 },
-    contractor: 'BESIX - ORASCOM JV',
-    status: 'open',
-    priority: 'medium',
-    photos: [],
-    createdAt: '2026-11-02',
-    dueDate: '2026-11-10',
-    inspectorName: 'م. كريم بدر (EHAF)',
-    ageDays: 8,
-  },
-  {
-    id: 'obs-010',
-    serialNumber: 'MEC-001',
-    disciplineId: 'mech',
-    title: 'Fountain WF-P19A manifold flange dripping',
-    description: 'تنقيط وتسريب مياه خفيف عند شفة مجمع النوافير التفاعلية WF-P19A.',
-    locationZone: 'Fountain WF-P19A',
-    drawingReference: 'GEMIII-PL-CS-LP-BD-DWG-ES-920635',
-    pin: { x: 23.5, y: 32.6 },
-    contractor: 'MEP Consortium (Mechanical/Electrical)',
-    status: 'in_progress',
-    priority: 'high',
-    photos: [],
-    createdAt: '2026-11-04',
-    dueDate: '2026-11-11',
-    inspectorName: 'م. إبراهيم عادل (EHAF)',
-    ageDays: 6,
-  },
-  {
-    id: 'obs-011',
-    serialNumber: 'ELE-001',
-    disciplineId: 'elec',
-    title: 'Bollard lighting cable conduit exposed',
-    description: 'ماسورة كابل الإنارة الأرضية للأعمدة الديكورية بارزة فوق سطح التربة الزراعية.',
-    locationZone: 'Piazza',
-    drawingReference: 'GEMIII-PL-CS-LP-BD-DWG-ES-920635',
-    pin: { x: 67.2, y: 35.0 },
-    contractor: 'MEP Consortium (Mechanical/Electrical)',
-    status: 'open',
-    priority: 'critical',
-    photos: [],
-    createdAt: '2026-11-05',
-    dueDate: '2026-11-08',
-    inspectorName: 'م. هشام فهمي (EHAF)',
-    ageDays: 5,
-  },
-  {
-    id: 'obs-012',
-    serialNumber: 'ELE-002',
-    disciplineId: 'elec',
-    title: 'In-ground uplight fixture lens condensation',
-    description: 'تكون بخار ماء وتكثف داخل عدسة الكشاف الغاطس أسفل المسلة المعلقة.',
-    locationZone: 'Obelisk Stone Finish Area',
-    drawingReference: 'GEMIII-PL-CS-LP-BD-DWG-ES-920635',
-    pin: { x: 31.0, y: 22.0 },
-    contractor: 'MEP Consortium (Mechanical/Electrical)',
-    status: 'open',
-    priority: 'medium',
-    photos: [],
-    createdAt: '2026-11-06',
-    dueDate: '2026-11-14',
-    inspectorName: 'م. هشام فهمي (EHAF)',
-    ageDays: 4,
-  },
-  {
-    id: 'obs-013',
-    serialNumber: 'ELE-003',
-    disciplineId: 'elec',
-    title: 'Distribution panel L-04 labeling missing',
-    description: 'عدم وجود بطاقات التعريف والكود الهندسي على قواطع اللوحة الكهربائية L-04.',
-    locationZone: 'Ticketing Piazza D13',
-    drawingReference: 'GEMIII-PL-CS-LP-BD-DWG-ES-920635',
-    pin: { x: 74.0, y: 52.0 },
-    contractor: 'MEP Consortium (Mechanical/Electrical)',
-    status: 'in_progress',
-    priority: 'low',
-    photos: [],
-    createdAt: '2026-11-07',
-    dueDate: '2026-11-16',
-    inspectorName: 'م. هشام فهمي (EHAF)',
-    ageDays: 3,
-  },
-  {
-    id: 'obs-014',
-    serialNumber: 'ELE-004',
-    disciplineId: 'elec',
-    title: 'LED ribbon warm-white color mismatch (3000K vs 4000K)',
-    description: 'اختلاف درجة حرارة اللون في شريط الليد المخفي بين القطاعين A و B.',
-    locationZone: 'Piazza',
-    drawingReference: 'GEMIII-PL-CS-LP-BD-DWG-ES-920635',
-    pin: { x: 42.0, y: 49.0 },
-    contractor: 'MEP Consortium (Mechanical/Electrical)',
-    status: 'verified',
-    priority: 'medium',
-    photos: [],
-    createdAt: '2026-11-03',
-    dueDate: '2026-11-10',
-    inspectorName: 'م. هشام فهمي (EHAF)',
-    ageDays: 7,
-  },
-  {
-    id: 'obs-015',
-    serialNumber: 'ELE-005',
-    disciplineId: 'elec',
-    title: 'Earthing rod pit cover damaged by forklift',
-    description: 'تلف غطاء غرفة التأريض الأرضي نتيجة مرور الرافعة الشوكية.',
-    locationZone: 'Logistics Yard South',
-    drawingReference: 'GEMIII-PL-CS-LP-BD-DWG-ES-920635',
-    pin: { x: 58.0, y: 85.0 },
-    contractor: 'MEP Consortium (Mechanical/Electrical)',
-    status: 'closed',
-    priority: 'high',
-    photos: [],
-    createdAt: '2026-10-25',
-    dueDate: '2026-11-01',
-    closedAt: '2026-10-31',
-    inspectorName: 'م. هشام فهمي (EHAF)',
-    ageDays: 16,
-  },
-  {
-    id: 'obs-016',
-    serialNumber: 'LAN-001',
-    disciplineId: 'land',
-    title: 'Date palm T16 guy wire tension slack',
-    description: 'ارتخاء أسلاك الشد المجلفنة لتدعيم أشجار النخيل في قطاع T16 مع وجود ميل طفيف.',
-    locationZone: 'Palm Trees Sector T16',
-    drawingReference: 'GEMIII-PL-CS-LP-BD-DWG-ES-920635',
-    pin: { x: 62.8, y: 65.4 },
-    contractor: 'Landscape Specialist Contractor',
-    status: 'open',
-    priority: 'medium',
-    photos: [],
-    createdAt: '2026-11-06',
-    dueDate: '2026-11-13',
-    inspectorName: 'د. محمود حسن (EHAF)',
-    ageDays: 4,
-  },
-  {
-    id: 'obs-017',
-    serialNumber: 'LAN-002',
-    disciplineId: 'land',
-    title: 'Drip irrigation line punctured near planter 12',
-    description: 'ثقب في خرطوم الري بالتنقيط مما تسبب في بركة مياه صغيرة بجوار الحوض الرخامي.',
-    locationZone: 'Piazza',
-    drawingReference: 'GEMIII-PL-CS-LP-BD-DWG-ES-920635',
-    pin: { x: 51.0, y: 58.0 },
-    contractor: 'Landscape Specialist Contractor',
-    status: 'open',
-    priority: 'high',
-    photos: [],
-    createdAt: '2026-11-07',
-    dueDate: '2026-11-11',
-    inspectorName: 'د. محمود حسن (EHAF)',
-    ageDays: 3,
-  },
-  {
-    id: 'obs-018',
-    serialNumber: 'LAN-003',
-    disciplineId: 'land',
-    title: 'Shrub replacement required due to wilting',
-    description: 'موت وجفاف عدد 15 شجيرة بيتونيا موردة حديثاً نتيجة انقطاع مياه الري.',
-    locationZone: 'Piazza',
-    drawingReference: 'GEMIII-PL-CS-LP-BD-DWG-ES-920635',
-    pin: { x: 45.0, y: 38.0 },
-    contractor: 'Landscape Specialist Contractor',
-    status: 'in_progress',
-    priority: 'low',
-    photos: [],
-    createdAt: '2026-11-04',
-    dueDate: '2026-11-15',
-    inspectorName: 'د. محمود حسن (EHAF)',
-    ageDays: 6,
-  },
-  {
-    id: 'obs-019',
-    serialNumber: 'LAN-004',
-    disciplineId: 'land',
-    title: 'Grass sodding uneven seam alignment',
-    description: 'ظهور فواصل غير مدموكة جيداً بين لفائف النجيل الطبيعي المزروع بالحديقة.',
-    locationZone: 'Palm Trees Sector T16',
-    drawingReference: 'GEMIII-PL-CS-LP-BD-DWG-ES-920635',
-    pin: { x: 66.0, y: 69.0 },
-    contractor: 'Landscape Specialist Contractor',
-    status: 'verified',
-    priority: 'low',
-    photos: [],
-    createdAt: '2026-11-02',
-    dueDate: '2026-11-09',
-    inspectorName: 'د. محمود حسن (EHAF)',
-    ageDays: 8,
-  },
-  {
-    id: 'obs-020',
-    serialNumber: 'LAN-005',
-    disciplineId: 'land',
-    title: 'Tree root barrier installed to approved spec',
-    description: 'تم فحص واعتماد حواجز الجذور لحماية كابلات الاتصالات والأنابيب.',
-    locationZone: 'Piazza',
-    drawingReference: 'GEMIII-PL-CS-LP-BD-DWG-ES-920635',
-    pin: { x: 35.0, y: 46.0 },
-    contractor: 'Landscape Specialist Contractor',
-    status: 'closed',
-    priority: 'low',
-    photos: [],
-    createdAt: '2026-10-22',
-    dueDate: '2026-10-30',
-    closedAt: '2026-10-29',
-    inspectorName: 'د. محمود حسن (EHAF)',
-    ageDays: 19,
-  },
-  {
-    id: 'obs-021',
-    serialNumber: 'STR-001',
-    disciplineId: 'struct',
-    title: 'Canopy steel bracket bolt torque verification',
-    description: 'مطلوب تقديم محضر فحص عزم ربط المسامير عالي المقاومة للمظلة الفولاذية.',
-    locationZone: 'Gate 1 Main Canopy',
-    drawingReference: 'GEMIII-PL-CS-LP-BD-DWG-ES-920635',
-    pin: { x: 32.4, y: 31.8 },
-    contractor: 'BESIX - ORASCOM JV',
-    status: 'reopened',
-    priority: 'critical',
-    photos: [],
-    createdAt: '2026-11-01',
-    dueDate: '2026-11-07',
-    inspectorName: 'م. طارق كمال (EHAF)',
-    ageDays: 9,
-  },
+const REAL_SITE_PHOTO_POOL: string[] = [
+  ...Array.from({ length: 22 }, (_, i) => `/assets/aistudio/report_photos/photo_${i + 1}.jpg`),
+  '/assets/aistudio/extracted_img_0.jpg',
+  '/assets/aistudio/extracted_img_1.jpg',
+  '/assets/aistudio/WhatsApp_Image_2026-11-19_at_8.59.35_AM_4f49f9a8.jpeg',
+  '/assets/aistudio/WhatsApp_Image_2026-11-19_at_8.59.35_AM__1__8c72267f.jpeg',
 ];
+
+const pickSitePhotoUrl = (idx: number) => REAL_SITE_PHOTO_POOL[idx % REAL_SITE_PHOTO_POOL.length];
+
+interface SeedObsSpec {
+  serial: string;
+  disc: string;
+  sub: string;
+  title: string;
+  desc: string;
+  zone: string;
+  pin: { x: number; y: number };
+  status: Observation['status'];
+  priority: Observation['priority'];
+  contractor: string;
+  inspector: string;
+  note: string;
+  reply: string;
+  day: number;
+  photoCount: 2 | 3 | 4;
+  shapeKind?: NonNullable<Observation['annotationShape']>['kind'];
+}
+
+const SEED_SPECS: SeedObsSpec[] = [
+  { serial: 'ARC-001', disc: 'arch', sub: 'رخام وتريستا', title: 'Marble tile chipped corner at Gate 3', desc: 'كسر وتآكل في زاوية بلاطة الرخام التريستا بمدخل ساحة البلازا 3 — يلزم الاستبدال الكامل.', zone: 'Piazza', pin: { x: 55.4, y: 52.1 }, status: 'open', priority: 'high', contractor: 'Specialist Stone & Marble Subcontractor', inspector: 'م. سامح إبراهيم (EHAF)', note: 'مرفوض الترميم السطحي، يلزم تغيير البلاطة.', reply: 'تم توريد بلاطة جلالة مطابقة للتركيب.', day: 1, photoCount: 4, shapeKind: 'cloud' },
+  { serial: 'ARC-002', disc: 'arch', sub: 'رخام وتريستا', title: 'Inconsistent marble joint width (2mm–7mm)', desc: 'تفاوت واضح في اتساع عراميس فواصل الرخام على خط الرؤية الرئيسي.', zone: 'Piazza', pin: { x: 48.2, y: 44.5 }, status: 'in_progress', priority: 'medium', contractor: 'BESIX - ORASCOM JV', inspector: 'م. أحمد الشريف (EHAF)', note: 'إعادة ضبط واستخدام كلبسات توحيد المقاس.', reply: 'جاري الفك وإعادة التربيع حالياً.', day: 2, photoCount: 3, shapeKind: 'dimension' },
+  { serial: 'ARC-003', disc: 'arch', sub: 'رخام وتريستا', title: 'Lippage >3mm between adjacent marble slabs', desc: 'فروق مناسيب وبروزات بين البلاطات المتجاورة تعيق حركة الزوار.', zone: 'Piazza', pin: { x: 38.0, y: 60.3 }, status: 'verified', priority: 'high', contractor: 'Specialist Stone & Marble Subcontractor', inspector: 'م. طارق كمال (EHAF)', note: 'تم الفحص بالقدة 3م والمطابقة مقبولة.', reply: 'تم الجلي والتلميع بالكامل.', day: 3, photoCount: 3, shapeKind: 'check_mark' },
+  { serial: 'ARC-004', disc: 'arch', sub: 'رخام وتريستا', title: 'Rust & moisture staining on limestone', desc: 'بقع صدأ ورطوبة متجددة أسفل البلاطات نتيجة تسرب دفين في العزل.', zone: 'Piazza', pin: { x: 62.1, y: 39.4 }, status: 'reopened', priority: 'critical', contractor: 'Orascom Construction (Finishes)', inspector: 'م. سامح إبراهيم (EHAF)', note: 'أُعيد فتح الملاحظة لعودة البقع بعد التنظيف.', reply: 'سيتم الكشف على العزل المائي التحتي.', day: 4, photoCount: 4, shapeKind: 'hazard_zone' },
+  { serial: 'ARC-005', disc: 'arch', sub: 'تكسيات حجرية', title: 'Granite skirting sealant gap around piers', desc: 'نقص في حقن السيليكون الإنشائي بوزرات الجرانيت المحيطة بالأعمدة.', zone: 'Piazza', pin: { x: 30.5, y: 55.0 }, status: 'closed', priority: 'low', contractor: 'Specialist Stone & Marble Subcontractor', inspector: 'م. أحمد الشريف (EHAF)', note: 'تم الاعتماد النهائي بمادة SikaHyflex.', reply: 'مكتمل ومسلّم للاستشاري.', day: 5, photoCount: 2, shapeKind: 'stamp_badge' },
+  { serial: 'ARC-006', disc: 'arch', sub: 'رخام وتريستا', title: 'Anti-slip grooving missing on accessible ramps', desc: 'عدم تنفيذ حزوز مانع الانزلاق على منحدرات ذوي الهمم ببوابة التذاكر.', zone: 'Ticketing Piazza D13', pin: { x: 72.3, y: 48.0 }, status: 'disputed', priority: 'high', contractor: 'BESIX - ORASCOM JV', inspector: 'م. طارق كمال (EHAF)', note: 'شرط إلزامي وفق كود الإتاحة القياسي.', reply: 'مقدم ضمن استفسار فني للبت النهائي.', day: 6, photoCount: 3, shapeKind: 'cross_mark' },
+  { serial: 'ARC-007', disc: 'arch', sub: 'فواصل تمدد', title: 'Expansion joint stainless cover plate loose', desc: 'ارتخاء مسامير التثبيت لغطاء فاصل التمدد المعدني بين الساحة ومبنى التذاكر.', zone: 'Ticketing Piazza D13', pin: { x: 70.0, y: 56.5 }, status: 'open', priority: 'medium', contractor: 'BESIX - ORASCOM JV', inspector: 'م. سامح إبراهيم (EHAF)', note: 'تثبيت خوابير إستانلس 316 جديدة.', reply: 'تحت التجهيز الميداني.', day: 7, photoCount: 3, shapeKind: 'centerline' },
+  { serial: 'ARC-008', disc: 'arch', sub: 'ألومنيوم وزجاج', title: 'Curtain wall mullion cap misaligned at Gate 1', desc: 'عدم استقامة غطاء القائم الرأسي للواجهة الزجاجية عند البوابة 1.', zone: 'Gate 1 Main Canopy', pin: { x: 26.4, y: 28.5 }, status: 'open', priority: 'high', contractor: 'Façade & Cladding Subcontractor', inspector: 'م. نادر فؤاد (EHAF)', note: 'فك وإعادة تربيط الغطاء بميزان ليزر.', reply: 'تم إسناد المهمة لطاقم الواجهات.', day: 8, photoCount: 2, shapeKind: 'rect' },
+  { serial: 'ARC-009', disc: 'arch', sub: 'ستانلس ستيل', title: 'Handrail weld discoloration at Sculpture ramp', desc: 'آثار احتراق لحام وعدم تلميع في الدرابزين الإستانلس بالحديقة المنحوتة.', zone: 'Sculpture Garden', pin: { x: 18.7, y: 63.2 }, status: 'in_progress', priority: 'medium', contractor: 'Orascom Construction (Finishes)', inspector: 'م. سامح إبراهيم (EHAF)', note: 'استخدام معجون التخليل والتلميع المرآوي.', reply: 'جاري الصنفرة والتلميع الموقعي.', day: 9, photoCount: 3, shapeKind: 'polyline' },
+  { serial: 'ARC-010', disc: 'arch', sub: 'دهانات', title: 'Blistering epoxy coating on service vestibule', desc: 'تطبيل وتقشير بطبقة دهان الإيبوكسي بمدخل الخدمات الشرقي.', zone: 'Logistics Yard South', pin: { x: 64.5, y: 80.2 }, status: 'open', priority: 'medium', contractor: 'Orascom Construction (Finishes)', inspector: 'م. أحمد الشريف (EHAF)', note: 'كشط كامل وفحص الرطوبة قبل الدهان.', reply: 'تحت المعاينة الفنية.', day: 10, photoCount: 2, shapeKind: 'ellipse' },
+  { serial: 'ARC-011', disc: 'arch', sub: 'تكسيات حجرية', title: 'Basalt cladding efflorescence at Recreation wall', desc: 'ظهور تزهير أملاح أبيض على تكسيات حجر البازلت بالحائط الساند.', zone: 'Recreation Garden', pin: { x: 21.0, y: 47.8 }, status: 'verified', priority: 'low', contractor: 'Specialist Stone & Marble Subcontractor', inspector: 'م. طارق كمال (EHAF)', note: 'تم الغسيل الحامضي والعزل بالسيليكون.', reply: 'منتهي وجاهز للإغلاق.', day: 11, photoCount: 3, shapeKind: 'diamond' },
+  { serial: 'ARC-012', disc: 'arch', sub: 'ألومنيوم وزجاج', title: 'Silicone weather-seal void on skylight transom', desc: 'فراغ بطول 40 سم في سيليكون العزل الجوي للشخشيخة الزجاجية.', zone: 'Ticketing Piazza D13', pin: { x: 76.2, y: 43.0 }, status: 'closed', priority: 'high', contractor: 'Façade & Cladding Subcontractor', inspector: 'م. نادر فؤاد (EHAF)', note: 'تم اختبار رش المياه بعد الحقن بنجاح.', reply: 'مغلق بموافقة استشاري الواجهات.', day: 12, photoCount: 2, shapeKind: 'check_mark' },
+  { serial: 'ARC-013', disc: 'arch', sub: 'ستانلس ستيل', title: 'Bollard base flange bolt missing at Piazza west', desc: 'نقص مسمار تثبيت في قاعدة الحاجز المعدني بالجهة الغربية للبلازا.', zone: 'Main Esplanade', pin: { x: 34.8, y: 69.5 }, status: 'open', priority: 'medium', contractor: 'BESIX - ORASCOM JV', inspector: 'م. سامح إبراهيم (EHAF)', note: 'استكمال جميع المسامير والوردات الإستانلس.', reply: 'سيتم التثبيت اليوم.', day: 13, photoCount: 4, shapeKind: 'star' },
+  { serial: 'ARC-014', disc: 'arch', sub: 'فواصل تمدد', title: 'Floor movement joint silicone torn by trolley', desc: 'تمزق شريط فاصل الحركة المرن نتيجة مرور عربات التشوين.', zone: 'Main Esplanade', pin: { x: 52.7, y: 68.0 }, status: 'reopened', priority: 'high', contractor: 'Orascom Construction (Finishes)', inspector: 'م. أحمد الشريف (EHAF)', note: 'أُعيد فتح الملاحظة مع حماية الفاصل بالخشب.', reply: 'تم حجز فريق الحقن المتخصص.', day: 14, photoCount: 3, shapeKind: 'callout' },
+  { serial: 'ARC-015', disc: 'arch', sub: 'تكسيات حجرية', title: 'Obelisk plaza stone bevel edge spalling', desc: 'تفتت خفيف بشطف الحافة الحجرية حول حوض المسلة المعلقة.', zone: 'Obelisk Stone Finish Area', pin: { x: 29.4, y: 24.6 }, status: 'in_progress', priority: 'high', contractor: 'Specialist Stone & Marble Subcontractor', inspector: 'م. طارق كمال (EHAF)', note: 'مراجعة استبدال القطع الركنية المكسورة.', reply: 'جاري تجهيز القطع من الورشة.', day: 15, photoCount: 4, shapeKind: 'cloud' },
+
+  { serial: 'CIV-001', disc: 'civ', sub: 'إنترلوك وبردورات', title: 'Settlement in paver sub-base near MH-14', desc: 'هبوط موضعي بطبقة الأساس أسفل الإنترلوك بجوار مطبق الصرف 14.', zone: 'Main Esplanade', pin: { x: 44.8, y: 72.1 }, status: 'open', priority: 'critical', contractor: 'BESIX - ORASCOM JV', inspector: 'م. كريم بدر (EHAF)', note: 'إعادة الدمك واختبار الكثافة الحقلية.', reply: 'تحت الفحص الجيوتقني.', day: 16, photoCount: 4, shapeKind: 'hazard_zone' },
+  { serial: 'CIV-002', disc: 'civ', sub: 'إنترلوك وبردورات', title: 'Curbstone hairline cracking at bus terminal', desc: 'شروخ شعرية في عدد 6 بردورات خرسانية مسبقة الصب عند موقف الحافلات.', zone: 'Main Esplanade', pin: { x: 50.5, y: 78.4 }, status: 'open', priority: 'medium', contractor: 'BESIX - ORASCOM JV', inspector: 'م. كريم بدر (EHAF)', note: 'فك واستبدال البردورات التالفة.', reply: 'مجدول للتنفيذ خلال 72 ساعة.', day: 17, photoCount: 3, shapeKind: 'rect' },
+  { serial: 'CIV-003', disc: 'civ', sub: 'مطابق وصرف أمطار', title: 'Storm drain grating level 15mm proud', desc: 'ارتفاع جريلية صرف الأمطار 15 مم عن منسوب التشطيب المجاور.', zone: 'Piazza', pin: { x: 41.2, y: 54.0 }, status: 'in_progress', priority: 'high', contractor: 'BESIX - ORASCOM JV', inspector: 'م. كريم بدر (EHAF)', note: 'تخفيض الإطار الحديدي ومطابقة الميول.', reply: 'جاري تعديل الشاسيه والمونة.', day: 18, photoCount: 3, shapeKind: 'dimension' },
+  { serial: 'CIV-004', disc: 'civ', sub: 'خرسانة وميول', title: 'Concrete ponding along south service apron', desc: 'تجمع مياه أمطار لعدم انضباط ميول الصرف بنسبة 1.5%.', zone: 'Logistics Yard South', pin: { x: 54.0, y: 86.2 }, status: 'open', priority: 'high', contractor: 'BESIX - ORASCOM JV', inspector: 'م. كريم بدر (EHAF)', note: 'رفع مناسيب بالسحبة الميكانيكية أو التكسير.', reply: 'تم عمل ميزانية شبكية للمنطقة.', day: 19, photoCount: 2, shapeKind: 'water_area' },
+  { serial: 'CIV-005', disc: 'civ', sub: 'عزل مائي', title: 'Bituminous membrane overlap short at planter', desc: 'نقص طول ركوب لفائف العزل البيتوميني عند زاوية الحوض الغربي.', zone: 'Recreation Garden', pin: { x: 24.5, y: 52.0 }, status: 'verified', priority: 'critical', contractor: 'BESIX - ORASCOM JV', inspector: 'م. وليد علام (EHAF)', note: 'تم الفحص والغمر لمدة 48 ساعة دون تسريب.', reply: 'تم الإصلاح وتقديم محضر اختبار.', day: 20, photoCount: 3, shapeKind: 'check_mark' },
+  { serial: 'CIV-006', disc: 'civ', sub: 'أسفلت وطرق', title: 'Asphalt binder segregation near coach bay', desc: 'انفصال حبيبي بسطح الأسفلت في حارة انتظار الحافلات السياحية.', zone: 'Logistics Yard South', pin: { x: 47.0, y: 88.5 }, status: 'closed', priority: 'medium', contractor: 'BESIX - ORASCOM JV', inspector: 'م. كريم بدر (EHAF)', note: 'تم الكشط وإعادة الرصف بالمواصفات.', reply: 'معتمد ومغلق.', day: 21, photoCount: 2, shapeKind: 'stamp_badge' },
+  { serial: 'CIV-007', disc: 'civ', sub: 'مطابق وصرف أمطار', title: 'Manhole cover rocking under light traffic', desc: 'اهتزاز غطاء المطبق الديكوري MH-09 لعدم وجود جوان الكاوتشوك.', zone: 'Ticketing Piazza D13', pin: { x: 68.4, y: 60.2 }, status: 'in_progress', priority: 'medium', contractor: 'BESIX - ORASCOM JV', inspector: 'م. كريم بدر (EHAF)', note: 'توريد وتركيب جوان EPDM مانع للضوضاء.', reply: 'الجوانات وصلت للمخزن.', day: 22, photoCount: 3, shapeKind: 'circle' },
+  { serial: 'CIV-008', disc: 'civ', sub: 'خرسانة وميول', title: 'Honeycombing in concrete planter retaining wall', desc: 'تعشيش خرساني بسيط في واجهة الحائط الساند لحوض الزراعة الشرقي.', zone: 'Sculpture Garden', pin: { x: 16.5, y: 58.0 }, status: 'verified', priority: 'high', contractor: 'BESIX - ORASCOM JV', inspector: 'م. وليد علام (EHAF)', note: 'تم الحقن بمونة غير منكمشة SikaGrout.', reply: 'تمت المعالجة والاعتماد.', day: 23, photoCount: 3, shapeKind: 'ellipse' },
+  { serial: 'CIV-009', disc: 'civ', sub: 'إنترلوك وبردورات', title: 'Edge restraint concrete haunching missing', desc: 'نقص الخرسانة الساندة لظهر البردورات عند مخرج الطوارئ.', zone: 'Gate 1 Main Canopy', pin: { x: 36.2, y: 27.0 }, status: 'reopened', priority: 'high', contractor: 'BESIX - ORASCOM JV', inspector: 'م. كريم بدر (EHAF)', note: 'يلزم استكمال الخرسانة بالقطاع الكامل.', reply: 'تم حجز خلاطة صب للقطاع.', day: 24, photoCount: 2, shapeKind: 'cross_mark' },
+
+  { serial: 'MEC-001', disc: 'mech', sub: 'نوافير ومضخات', title: 'Fountain WF-P19A manifold flange dripping', desc: 'تنقيط مياه خفيف عند شفة مجمع ضخ النافورة التفاعلية WF-P19A.', zone: 'Fountain WF-P19A', pin: { x: 23.5, y: 32.6 }, status: 'in_progress', priority: 'high', contractor: 'MEP Consortium (Mechanical/Electrical)', inspector: 'م. إبراهيم عادل (EHAF)', note: 'تغيير الجوان وتربيط المسامير بعزم متساوٍ.', reply: 'تم تفريغ الخط وجاري تغيير الجوان.', day: 25, photoCount: 4, shapeKind: 'water_area' },
+  { serial: 'MEC-002', disc: 'mech', sub: 'نوافير ومضخات', title: 'Fountain WF-P19B nozzle jet alignment off', desc: 'انحراف زاوية رش عدد 3 فوهات في النافورة B عن المخطط التفاعلي.', zone: 'Fountain WF-P19B', pin: { x: 78.2, y: 34.4 }, status: 'open', priority: 'medium', contractor: 'MEP Consortium (Mechanical/Electrical)', inspector: 'م. إبراهيم عادل (EHAF)', note: 'إعادة المعايرة بالمقياس الزاوي الليزري.', reply: 'تحت الضبط من فني النوافير.', day: 26, photoCount: 3, shapeKind: 'arrow' },
+  { serial: 'MEC-003', disc: 'mech', sub: 'شبكات ري', title: 'Irrigation solenoid valve box flooded V-11', desc: 'امتلاء غرفة محابس الري الكهربائي بالمياه نتيجة تسريب بالكوع البلاستيك.', zone: 'Palm Trees Sector T16', pin: { x: 59.5, y: 63.0 }, status: 'open', priority: 'high', contractor: 'MEP Consortium (Mechanical/Electrical)', inspector: 'م. حسام شوقي (EHAF)', note: 'إصلاح اللحام وعمل فرشة زلط لتصريف الغرفة.', reply: 'سيتم الإصلاح اليوم.', day: 27, photoCount: 3, shapeKind: 'cloud' },
+  { serial: 'MEC-004', disc: 'mech', sub: 'صرف ومطابق', title: 'Sump pump float switch tangled in pit S2', desc: 'تشابك عوامة مضخة الغاطس في بيارة التجميع بالمدخل الجنوبي.', zone: 'Logistics Yard South', pin: { x: 61.0, y: 82.8 }, status: 'verified', priority: 'high', contractor: 'MEP Consortium (Mechanical/Electrical)', inspector: 'م. إبراهيم عادل (EHAF)', note: 'تم تعديل المسار وتجربة التشغيل التلقائي.', reply: 'تعمل بكفاءة حالياً.', day: 28, photoCount: 2, shapeKind: 'check_mark' },
+  { serial: 'MEC-005', disc: 'mech', sub: 'تكييف وتهوية', title: 'Ticket hall AHU-02 louver damper stuck', desc: 'توقف محرك خوانق الهواء النقي باللوفر الخارجي لمبنى التذاكر.', zone: 'Ticketing Piazza D13', pin: { x: 75.5, y: 50.8 }, status: 'closed', priority: 'medium', contractor: 'MEP Consortium (Mechanical/Electrical)', inspector: 'م. حسام شوقي (EHAF)', note: 'تم تغيير المشغل الكهربائي وضبط BMS.', reply: 'مختبر ومغلق.', day: 29, photoCount: 2, shapeKind: 'stamp_badge' },
+  { serial: 'MEC-006', disc: 'mech', sub: 'شبكات حريق', title: 'Fire hydrant FH-04 isolation valve stiff', desc: 'صعوبة فتح محبس عزل حنفية الحريق الخارجية رقم 4 بالبلازا.', zone: 'Main Esplanade', pin: { x: 40.5, y: 65.2 }, status: 'open', priority: 'critical', contractor: 'MEP Consortium (Mechanical/Electrical)', inspector: 'م. إبراهيم عادل (EHAF)', note: 'صيانة وتزييت وصلاحية التشغيل الفوري.', reply: 'جاري المراجعة مع فريق السلامة.', day: 30, photoCount: 3, shapeKind: 'hazard_zone' },
+  { serial: 'MEC-007', disc: 'mech', sub: 'شبكات ري', title: 'Pressure gauge missing on drip zone header', desc: 'عدم تركيب عداد قياس الضغط على مجمع خطوط الري بالتنقيط قطاع 5.', zone: 'Recreation Garden', pin: { x: 26.8, y: 42.4 }, status: 'in_progress', priority: 'low', contractor: 'MEP Consortium (Mechanical/Electrical)', inspector: 'م. حسام شوقي (EHAF)', note: 'تركيب عداد 0-6 بار غلسرين.', reply: 'تحت التركيب.', day: 31, photoCount: 2, shapeKind: 'callout' },
+
+  { serial: 'ELE-001', disc: 'elec', sub: 'كابلات مسارات', title: 'Bollard lighting cable conduit exposed', desc: 'ماسورة كابل الإنارة الديكورية بارزة فوق التربة بدون غطاء خرساني.', zone: 'Piazza', pin: { x: 67.2, y: 35.0 }, status: 'open', priority: 'critical', contractor: 'MEP Consortium (Mechanical/Electrical)', inspector: 'م. هشام فهمي (EHAF)', note: 'تعميق المسار لعمق 60 سم مع شريط تحذير.', reply: 'تم تحديد المسار للحفر اليدوي.', day: 32, photoCount: 4, shapeKind: 'polyline' },
+  { serial: 'ELE-002', disc: 'elec', sub: 'كشافات غاطسة', title: 'In-ground uplight fixture lens condensation', desc: 'تكون بخار ماء داخل عدسة الكشاف الغاطس أسفل المسلة المعلقة.', zone: 'Obelisk Stone Finish Area', pin: { x: 31.0, y: 22.0 }, status: 'open', priority: 'medium', contractor: 'MEP Consortium (Mechanical/Electrical)', inspector: 'م. هشام فهمي (EHAF)', note: 'استبدال الجلاند والحشية IP68.', reply: 'مطلوب كشاف بديل من المورد.', day: 33, photoCount: 3, shapeKind: 'circle' },
+  { serial: 'ELE-003', disc: 'elec', sub: 'لوحات توزيع', title: 'Distribution panel L-04 circuit directory missing', desc: 'عدم تثبيت مخطط وجدول تعريف القواطع باللوحة الكهربائية L-04.', zone: 'Ticketing Piazza D13', pin: { x: 74.0, y: 52.0 }, status: 'in_progress', priority: 'low', contractor: 'MEP Consortium (Mechanical/Electrical)', inspector: 'م. هشام فهمي (EHAF)', note: 'طباعة وتغليف الجدول المعتمد As-Built.', reply: 'جاري الطباعة في المكتب الفني.', day: 34, photoCount: 2, shapeKind: 'rect' },
+  { serial: 'ELE-004', disc: 'elec', sub: 'إنارة ديكورية', title: 'LED ribbon warm-white color mismatch (3000K/4000K)', desc: 'اختلاف درجة حرارة اللون بشريط الليد المخفي بين قطاعي A و B.', zone: 'Piazza', pin: { x: 42.0, y: 49.0 }, status: 'verified', priority: 'medium', contractor: 'MEP Consortium (Mechanical/Electrical)', inspector: 'م. هشام فهمي (EHAF)', note: 'تم الاستبدال بلفة موحدة 3000K.', reply: 'تم التغيير والاختبار الليلي.', day: 35, photoCount: 3, shapeKind: 'check_mark' },
+  { serial: 'ELE-005', disc: 'elec', sub: 'تأريض', title: 'Earthing rod pit cover damaged by forklift', desc: 'كسر غطاء غرفة التأريض الأرضي E-07 بساحة الخدمات الجنوبية.', zone: 'Logistics Yard South', pin: { x: 58.0, y: 85.0 }, status: 'closed', priority: 'high', contractor: 'MEP Consortium (Mechanical/Electrical)', inspector: 'م. هشام فهمي (EHAF)', note: 'استبدال الغطاء بطراز Heavy Duty D400.', reply: 'مغلق.', day: 36, photoCount: 2, shapeKind: 'stamp_badge' },
+  { serial: 'ELE-006', disc: 'elec', sub: 'كشافات غاطسة', title: 'Underwater RGB spotlight DMX flicker WF-P19A', desc: 'وميض غير مستقر في كشافات الإضاءة التحت مائية DMX.', zone: 'Fountain WF-P19A', pin: { x: 25.4, y: 35.8 }, status: 'reopened', priority: 'high', contractor: 'MEP Consortium (Mechanical/Electrical)', inspector: 'م. محمد علاء (EHAF)', note: 'فحص مقاومة الإنهاء وتزامن وحدة التحكم.', reply: 'فني التحكم يراجع كابلات الإشارة.', day: 37, photoCount: 3, shapeKind: 'double_arrow' },
+  { serial: 'ELE-007', disc: 'elec', sub: 'إنارة ديكورية', title: 'Canopy uplight glare shield angle incorrect', desc: 'انحراف حاجب الوهج لكشاف إضاءة المظلة مما يسبب إبهاراً.', zone: 'Gate 1 Main Canopy', pin: { x: 30.2, y: 29.8 }, status: 'open', priority: 'medium', contractor: 'MEP Consortium (Mechanical/Electrical)', inspector: 'م. محمد علاء (EHAF)', note: 'ضبط زاوية التوجيه على 25 درجة.', reply: 'تحت التنفيذ.', day: 38, photoCount: 2, shapeKind: 'triangle' },
+  { serial: 'ELE-008', disc: 'elec', sub: 'تأريض', title: 'Bonding jumper missing on stainless pergola', desc: 'نقص وصلة التأريض الميكانيكية للبرجولة المعدنية الغربية.', zone: 'Sculpture Garden', pin: { x: 15.2, y: 49.4 }, status: 'disputed', priority: 'critical', contractor: 'MEP Consortium (Mechanical/Electrical)', inspector: 'م. هشام فهمي (EHAF)', note: 'حتمية التأريض وفق كود الصواعق.', reply: 'جاري مراجعة الحدود التعاقدية بين المقاولين.', day: 39, photoCount: 3, shapeKind: 'hazard_zone' },
+
+  { serial: 'LAN-001', disc: 'land', sub: 'نخيل وأشجار', title: 'Date palm T16 guy wire tension slack', desc: 'ارتخاء أسلاك الشد المجلفنة لتدعيم النخيل في قطاع T16.', zone: 'Palm Trees Sector T16', pin: { x: 62.8, y: 65.4 }, status: 'open', priority: 'medium', contractor: 'Landscape Specialist Contractor', inspector: 'د. محمود حسن (EHAF)', note: 'إعادة شد الأسلاك وفحص استقامة الجذوع.', reply: 'فريق التدعيم متجه للقطاع.', day: 40, photoCount: 3, shapeKind: 'dimension' },
+  { serial: 'LAN-002', disc: 'land', sub: 'أحواض زراعية', title: 'Drip irrigation line punctured near planter 12', desc: 'ثقب بخط التنقيط وتجمع مياه بجوار الحوض الرخامي رقم 12.', zone: 'Piazza', pin: { x: 51.0, y: 58.0 }, status: 'open', priority: 'high', contractor: 'Landscape Specialist Contractor', inspector: 'د. محمود حسن (EHAF)', note: 'استبدال القطاع المثقوب وتنظيف البلاط.', reply: 'تم قفل المحبس لحين التغيير.', day: 41, photoCount: 4, shapeKind: 'cloud' },
+  { serial: 'LAN-003', disc: 'land', sub: 'نجيل ومغطيات تربة', title: 'Wilted petunia shrubs require replacement (15 pcs)', desc: 'جفاف عدد 15 شجيرة بيتونيا بالجهة الشمالية لحديقة البلازا.', zone: 'Piazza', pin: { x: 45.0, y: 38.0 }, status: 'in_progress', priority: 'low', contractor: 'Landscape Specialist Contractor', inspector: 'د. محمود حسن (EHAF)', note: 'الاستبدال من المشتل المعتمد ومراجعة برنامج الري.', reply: 'تم توريد الشتلات البديلة.', day: 42, photoCount: 2, shapeKind: 'ellipse' },
+  { serial: 'LAN-004', disc: 'land', sub: 'نجيل ومغطيات تربة', title: 'Grass sodding uneven seam alignment', desc: 'فواصل مرئية بين لفائف النجيل الطبيعي تحتاج لدك وتسوية.', zone: 'Palm Trees Sector T16', pin: { x: 66.0, y: 69.0 }, status: 'verified', priority: 'low', contractor: 'Landscape Specialist Contractor', inspector: 'د. محمود حسن (EHAF)', note: 'تمت إضافة رمل زراعي والدك بالرولة.', reply: 'متجانس ومطابق.', day: 43, photoCount: 3, shapeKind: 'check_mark' },
+  { serial: 'LAN-005', disc: 'land', sub: 'نخيل وأشجار', title: 'Tree root barrier installed to approved spec', desc: 'فحص واعتماد حواجز الجذور لحماية مسارات الكهرباء والري.', zone: 'Piazza', pin: { x: 35.0, y: 46.0 }, status: 'closed', priority: 'low', contractor: 'Landscape Specialist Contractor', inspector: 'د. محمود حسن (EHAF)', note: 'تم الاعتماد والإغلاق.', reply: 'مغلق.', day: 44, photoCount: 2, shapeKind: 'stamp_badge' },
+  { serial: 'LAN-006', disc: 'land', sub: 'زلط وحصى', title: 'Decorative white gravel depth under-spec (30mm)', desc: 'انخفاض سمك طبقة الزلط الديكوري إلى 30 مم بدلاً من 60 مم المعتمدة.', zone: 'Recreation Garden', pin: { x: 20.4, y: 38.5 }, status: 'open', priority: 'medium', contractor: 'Landscape Specialist Contractor', inspector: 'د. محمود حسن (EHAF)', note: 'استكمال الردم مع فرد الجيوتكستايل.', reply: 'جاري توريد كمية إضافية.', day: 45, photoCount: 3, shapeKind: 'area_measure' },
+
+  { serial: 'STR-001', disc: 'struct', sub: 'لحامات وعزم ربط', title: 'Canopy steel bracket bolt torque verification', desc: 'تقديم محضر فحص عزم ربط المسامير عالية المقاومة بمظلة البوابة 1.', zone: 'Gate 1 Main Canopy', pin: { x: 32.4, y: 31.8 }, status: 'reopened', priority: 'critical', contractor: 'BESIX - ORASCOM JV', inspector: 'م. طارق كمال (EHAF)', note: 'إعادة الاختبار بنسبة 100% بحضور الاستشاري.', reply: 'جاري معايرة مفتاح العزم المعتمد.', day: 46, photoCount: 4, shapeKind: 'star' },
+  { serial: 'STR-002', disc: 'struct', sub: 'منشآت معدنية', title: 'Intumescent fireproofing coat scratch on truss', desc: 'خدش وتقشر في طلاء الحماية من الحريق على الجمالون المعدني الرئيسي.', zone: 'Gate 1 Main Canopy', pin: { x: 34.0, y: 35.2 }, status: 'open', priority: 'high', contractor: 'BESIX - ORASCOM JV', inspector: 'م. شريف عادل (EHAF)', note: 'قياس السمك DFT بعد الترميم.', reply: 'مقاول الدهانات المتخصصة بالموقع.', day: 47, photoCount: 3, shapeKind: 'diamond' },
+  { serial: 'STR-003', disc: 'struct', sub: 'مظلات وبرجولات', title: 'Shade tensile cable turnbuckle lock-nut missing', desc: 'نقص صامولة الأمان في شداد الكابل الفولاذي لمظلة التذاكر.', zone: 'Ticketing Piazza D13', pin: { x: 71.2, y: 41.6 }, status: 'in_progress', priority: 'critical', contractor: 'Façade & Cladding Subcontractor', inspector: 'م. طارق كمال (EHAF)', note: 'تثبيت فوري لصامولة القفل ضد الفك الاهتزازي.', reply: 'تحت التركيب.', day: 48, photoCount: 3, shapeKind: 'centerline' },
+  { serial: 'STR-004', disc: 'struct', sub: 'أساسات وقواعد', title: 'Sculpture plinth anchor grout bleed marks', desc: 'فراغات سطحية في جراوت قاعدة التمثال الرئيسية بقطاع المنحوتات.', zone: 'Sculpture Garden', pin: { x: 22.8, y: 66.5 }, status: 'verified', priority: 'medium', contractor: 'BESIX - ORASCOM JV', inspector: 'م. شريف عادل (EHAF)', note: 'تم التنظيف وإعادة الحقن بالمادة المعتمدة.', reply: 'جاهز للإغلاق.', day: 49, photoCount: 2, shapeKind: 'check_mark' },
+  { serial: 'STR-005', disc: 'struct', sub: 'لحامات وعزم ربط', title: 'Galvanizing touch-up missing on pergola base', desc: 'عدم تنفيذ دهان الزنك البارد على لحامات قاعدة البرجولة.', zone: 'Fountain WF-P19B', pin: { x: 80.5, y: 38.2 }, status: 'closed', priority: 'low', contractor: 'BESIX - ORASCOM JV', inspector: 'م. شريف عادل (EHAF)', note: 'تم الفحص والاعتماد النهائي.', reply: 'مغلق.', day: 50, photoCount: 3, shapeKind: 'stamp_badge' },
+];
+
+const buildSeedAnnotationShape = (
+  spec: SeedObsSpec,
+  idx: number
+): Observation['annotationShape'] => {
+  const kind = spec.shapeKind || 'cloud';
+  const { x, y } = spec.pin;
+  const dx = 3.2;
+  const dy = 2.4;
+  const strokeColor =
+    spec.disc === 'arch' ? '#ea580c'
+    : spec.disc === 'civ' ? '#854d0e'
+    : spec.disc === 'mech' ? '#0284c7'
+    : spec.disc === 'elec' ? '#ca8a04'
+    : spec.disc === 'land' ? '#16a34a'
+    : '#7c3aed';
+
+  let points: { x: number; y: number }[];
+  if (kind === 'polyline' || kind === 'polygon' || kind === 'area_measure') {
+    points = [
+      { x: Math.max(2, x - dx), y: Math.max(2, y - dy) },
+      { x: Math.min(98, x + dx), y: Math.max(2, y - dy * 0.6) },
+      { x: Math.min(98, x + dx * 0.7), y: Math.min(98, y + dy) },
+      { x: Math.max(2, x - dx * 0.8), y: Math.min(98, y + dy * 0.8) },
+    ];
+  } else {
+    points = [
+      { x: Math.max(2, x - dx * 0.85), y: Math.max(2, y - dy * 0.85) },
+      { x: Math.min(98, x + dx * 0.85), y: Math.min(98, y + dy * 0.85) },
+    ];
+  }
+
+  return {
+    id: `shape-seed-${idx + 1}`,
+    kind,
+    points,
+    strokeColor,
+    fillColor: strokeColor,
+    fillOpacity: 0.16,
+    strokeWidth: 2.5,
+    lineStyle: kind === 'centerline' ? 'dash_dot' : kind === 'hazard_zone' ? 'dashed' : 'solid',
+    textContent:
+      kind === 'stamp_badge'
+        ? 'APPROVED'
+        : kind === 'callout'
+        ? spec.serial
+        : kind === 'dimension'
+        ? '3.20 m'
+        : undefined,
+  };
+};
+
+export const INITIAL_OBSERVATIONS: Observation[] = SEED_SPECS.map((spec, idx) => {
+  const obsNum = idx + 1;
+  const id = `obs-${String(obsNum).padStart(3, '0')}`;
+  const createdDate = `2026-10-${String(((idx % 20) + 10)).padStart(2, '0')}`;
+  const dueDate = `2026-11-${String(((idx % 22) + 5)).padStart(2, '0')}`;
+  const closedAt = spec.status === 'closed' ? `2026-11-${String(((idx % 12) + 8)).padStart(2, '0')}` : undefined;
+
+  const photos: Observation['photos'] = Array.from({ length: spec.photoCount }, (_, pIdx) => {
+    const stage: 'before' | 'after' | 'reopen' =
+      pIdx === 0
+        ? 'before'
+        : pIdx === 1
+        ? spec.status === 'closed' || spec.status === 'verified'
+          ? 'after'
+          : 'before'
+        : pIdx === 2 && spec.status === 'reopened'
+        ? 'reopen'
+        : spec.status === 'closed' || spec.status === 'verified' || spec.status === 'in_progress'
+        ? 'after'
+        : 'before';
+
+    const stageLabel =
+      stage === 'after' ? 'بعد التلافي والترميم' : stage === 'reopen' ? 'إعادة فتح الملاحظة' : 'صورة الرصد المبدئي';
+
+    return {
+      id: `p-${String(obsNum).padStart(3, '0')}-${pIdx + 1}`,
+      originalUrl: pickSitePhotoUrl(idx * 3 + pIdx),
+      caption: `${spec.serial} · ${stageLabel} (${pIdx + 1}/${spec.photoCount}) — ${spec.zone}`,
+      uploadedAt: `${createdDate} ${String(9 + pIdx).padStart(2, '0')}:15`,
+      stage,
+    };
+  });
+
+  return {
+    id,
+    serialNumber: spec.serial,
+    disciplineId: spec.disc,
+    subDiscipline: spec.sub,
+    targetModule: 'snaglist',
+    title: spec.title,
+    description: spec.desc,
+    locationZone: spec.zone,
+    drawingReference: 'GEMIII-PL-CS-LP-BD-DWG-ES-920635',
+    pin: spec.pin,
+    annotationShape: buildSeedAnnotationShape(spec, idx),
+    contractor: spec.contractor,
+    status: spec.status,
+    priority: spec.priority,
+    photos,
+    createdAt: createdDate,
+    dueDate,
+    closedAt,
+    inspectorName: spec.inspector,
+    inspectorNotes: spec.note,
+    contractorResponse: spec.reply,
+    ageDays: Math.max(1, 52 - spec.day),
+  };
+});
 
 import { CONTRACTOR_SCHEDULE_ACTIVITIES } from './contractorScheduleData';
 

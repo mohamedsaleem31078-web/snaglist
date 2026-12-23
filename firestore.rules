@@ -65,6 +65,44 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidWorkState(s) {
+      return s is string && s in ['draft', 'in_progress', 'submitted', 'published', 'returned', 'completed', 'verified', 'reopened', 'disputed'];
+    }
+
+    function isValidSyncState(s) {
+      return s is string && s in ['local_only', 'queued', 'syncing', 'synced', 'failed', 'conflict'];
+    }
+
+    function isValidApprovalState(s) {
+      return s is string && s in ['not_required', 'pending', 'approved', 'rejected'];
+    }
+
+    function hasValidRevision(data) {
+      return !('revision' in data) || (data.revision is int && data.revision >= 1 && data.revision <= 1000000);
+    }
+
+    function hasValidOperationId(data) {
+      return !('clientOperationId' in data) || (data.clientOperationId is string && isValidId(data.clientOperationId));
+    }
+
+    function isValidGpsCoords(g) {
+      return g is map
+        && g.keys().hasAll(['lat', 'lng'])
+        && g.keys().hasOnly(['lat', 'lng', 'accuracy', 'capturedAt'])
+        && (g.lat is float || g.lat is int) && g.lat >= -90 && g.lat <= 90
+        && (g.lng is float || g.lng is int) && g.lng >= -180 && g.lng <= 180
+        && (!('accuracy' in g) || ((g.accuracy is float || g.accuracy is int) && g.accuracy >= 0 && g.accuracy <= 100000))
+        && (!('capturedAt' in g) || (g.capturedAt is string && g.capturedAt.size() <= 40));
+    }
+
+    function isValidReviewStage(s) {
+      return s is string && s in ['open', 'contractor_fixed', 'consultant_verified', 'closed'];
+    }
+
+    function isValidCustomFields(m) {
+      return m is map && m.size() <= 20;
+    }
+
     // Validation Blueprint: CloudObservation
     function isValidCloudObservation(data, obsId, userId) {
       return data.keys().hasAll([
@@ -74,15 +112,19 @@ service cloud.firestore {
           'photoMediaIds', 'clientCreatedAt', 'clientUpdatedAt', 'createdAt', 'updatedAt'
         ])
         && data.keys().hasOnly([
-          'id', 'ownerId', 'serialNumber', 'disciplineId', 'title',
+          'id', 'ownerId', 'serialNumber', 'disciplineId', 'subDiscipline', 'targetModule', 'title',
           'description', 'locationZone', 'drawingReference', 'pinX', 'pinY',
-          'status', 'priority', 'contractor', 'inspectorName', 'sourceDevice',
-          'photoMediaIds', 'clientCreatedAt', 'clientUpdatedAt', 'createdAt', 'updatedAt'
+          'status', 'priority', 'contractor', 'assignedTo', 'dueDate', 'reviewStage', 'inspectorName', 'sourceDevice',
+          'photoMediaIds', 'afterPhotoMediaIds', 'clientCreatedAt', 'clientUpdatedAt', 'closedAt',
+          'clientOperationId', 'revision', 'baseRevision', 'workState', 'syncState', 'approvalState',
+          'gpsCoords', 'customFields', 'createdAt', 'updatedAt'
         ])
         && data.id is string && isValidId(data.id) && data.id == obsId
         && data.ownerId is string && isValidId(data.ownerId) && data.ownerId == request.auth.uid && data.ownerId == userId
         && data.serialNumber is string && data.serialNumber.size() >= 1 && data.serialNumber.size() <= 40
         && data.disciplineId is string && data.disciplineId.size() >= 1 && data.disciplineId.size() <= 64
+        && (!('subDiscipline' in data) || (data.subDiscipline is string && data.subDiscipline.size() <= 120))
+        && (!('targetModule' in data) || (data.targetModule is string && data.targetModule in ['snaglist', 'photo_report', 'ir', 'gallery']))
         && data.title is string && data.title.size() >= 1 && data.title.size() <= 300
         && data.description is string && data.description.size() <= 4000
         && data.locationZone is string && data.locationZone.size() >= 1 && data.locationZone.size() <= 200
@@ -92,12 +134,25 @@ service cloud.firestore {
         && data.status is string && data.status in ['open', 'in_progress', 'verified', 'reopened', 'closed', 'disputed', 'distributed']
         && data.priority is string && data.priority in ['critical', 'high', 'medium', 'low']
         && data.contractor is string && data.contractor.size() <= 200
+        && (!('assignedTo' in data) || (data.assignedTo is string && data.assignedTo.size() <= 160))
+        && (!('dueDate' in data) || (data.dueDate is string && data.dueDate.size() <= 40))
+        && (!('reviewStage' in data) || isValidReviewStage(data.reviewStage))
         && data.inspectorName is string && data.inspectorName.size() <= 200
         && data.sourceDevice is string && data.sourceDevice in ['mobile_field', 'desktop_pc', 'web']
         && data.photoMediaIds is list && data.photoMediaIds.size() <= 8
         && (data.photoMediaIds.size() == 0 || (data.photoMediaIds[0] is string && isValidId(data.photoMediaIds[0])))
+        && (!('afterPhotoMediaIds' in data) || (data.afterPhotoMediaIds is list && data.afterPhotoMediaIds.size() <= 8 && (data.afterPhotoMediaIds.size() == 0 || (data.afterPhotoMediaIds[0] is string && isValidId(data.afterPhotoMediaIds[0])))))
         && data.clientCreatedAt is string && data.clientCreatedAt.size() <= 40
         && data.clientUpdatedAt is string && data.clientUpdatedAt.size() <= 40
+        && (!('closedAt' in data) || (data.closedAt is string && data.closedAt.size() <= 40))
+        && hasValidOperationId(data)
+        && hasValidRevision(data)
+        && (!('baseRevision' in data) || (data.baseRevision is int && data.baseRevision >= 0 && data.baseRevision <= 1000000))
+        && (!('workState' in data) || isValidWorkState(data.workState))
+        && (!('syncState' in data) || isValidSyncState(data.syncState))
+        && (!('approvalState' in data) || isValidApprovalState(data.approvalState))
+        && (!('gpsCoords' in data) || isValidGpsCoords(data.gpsCoords))
+        && (!('customFields' in data) || isValidCustomFields(data.customFields))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -110,7 +165,7 @@ service cloud.firestore {
           'createdAt', 'updatedAt'
         ])
         && data.keys().hasOnly([
-          'id', 'ownerId', 'date', 'time', 'zone', 'disciplineId',
+          'id', 'ownerId', 'date', 'time', 'zone', 'disciplineId', 'subDiscipline', 'targetModule',
           'caption', 'source', 'mediaChunkId', 'linkedObservationId',
           'createdAt', 'updatedAt'
         ])
@@ -120,10 +175,39 @@ service cloud.firestore {
         && data.time is string && data.time.size() <= 20
         && data.zone is string && data.zone.size() <= 200
         && data.disciplineId is string && data.disciplineId.size() <= 64
+        && (!('subDiscipline' in data) || (data.subDiscipline is string && data.subDiscipline.size() <= 120))
+        && (!('targetModule' in data) || (data.targetModule is string && data.targetModule in ['snaglist', 'photo_report', 'ir', 'gallery']))
         && data.caption is string && data.caption.size() <= 500
         && data.source is string && data.source in ['site_camera', 'whatsapp', 'consultant', 'contractor', 'archive']
         && data.mediaChunkId is string && isValidId(data.mediaChunkId)
         && data.linkedObservationId is string && data.linkedObservationId.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: CloudMediaMetadata
+    function isValidMediaMetadata(data, mediaId, userId) {
+      return data.keys().hasAll([
+          'mediaId', 'storagePath', 'mimeType', 'sizeBytes',
+          'uploadedBy', 'observationId', 'checksum', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'mediaId', 'storagePath', 'downloadUrl', 'thumbnailDataUrl', 'mimeType',
+          'sizeBytes', 'width', 'height', 'uploadedBy', 'observationId',
+          'caption', 'checksum', 'createdAt', 'updatedAt'
+        ])
+        && data.mediaId is string && isValidId(data.mediaId) && data.mediaId == mediaId
+        && data.uploadedBy is string && isValidId(data.uploadedBy) && data.uploadedBy == request.auth.uid && data.uploadedBy == userId
+        && data.observationId is string && isValidId(data.observationId)
+        && data.storagePath is string && data.storagePath.size() >= 5 && data.storagePath.size() <= 500
+        && (!('downloadUrl' in data) || (data.downloadUrl is string && data.downloadUrl.size() <= 1200))
+        && (!('thumbnailDataUrl' in data) || (data.thumbnailDataUrl is string && data.thumbnailDataUrl.size() <= 120000))
+        && data.mimeType is string && data.mimeType in ['image/jpeg', 'image/png', 'image/webp']
+        && data.sizeBytes is int && data.sizeBytes > 0 && data.sizeBytes <= 15728640
+        && (!('width' in data) || (data.width is int && data.width > 0 && data.width <= 12000))
+        && (!('height' in data) || (data.height is int && data.height > 0 && data.height <= 12000))
+        && (!('caption' in data) || (data.caption is string && data.caption.size() <= 500))
+        && data.checksum is string && data.checksum.size() >= 4 && data.checksum.size() <= 128
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -140,9 +224,84 @@ service cloud.firestore {
         && data.createdAt is timestamp;
     }
 
+    // Validation Blueprint: WorkspaceState
+    function isValidWorkspaceState(data, docId, userId) {
+      return data.keys().hasAll(['ownerId', 'workspacePayload', 'version', 'sourceDevice', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'workspacePayload', 'version', 'sourceDevice', 'createdAt', 'updatedAt'])
+        && docId == 'state'
+        && data.ownerId is string && isValidId(data.ownerId) && data.ownerId == request.auth.uid && data.ownerId == userId
+        && data.workspacePayload is string && data.workspacePayload.size() >= 2 && data.workspacePayload.size() <= 900000
+        && data.version is int && data.version >= 1
+        && data.sourceDevice is string && data.sourceDevice in ['mobile_field', 'desktop_pc', 'web']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: SharedReportSummary
+    function isValidSharedReport(data, reportId, userId) {
+      return data.keys().hasAll(['id', 'ownerId', 'reportType', 'projectName', 'totalCount', 'openCount', 'closedCount', 'expiresAt', 'createdAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'reportType', 'projectName', 'totalCount', 'openCount', 'closedCount', 'expiresAt', 'createdAt'])
+        && data.id is string && isValidId(data.id) && data.id == reportId
+        && data.ownerId is string && isValidId(data.ownerId) && data.ownerId == request.auth.uid && data.ownerId == userId
+        && data.reportType is string && data.reportType.size() >= 1 && data.reportType.size() <= 40
+        && data.projectName is string && data.projectName.size() >= 1 && data.projectName.size() <= 160
+        && data.totalCount is int && data.totalCount >= 0
+        && data.openCount is int && data.openCount >= 0
+        && data.closedCount is int && data.closedCount >= 0
+        && data.expiresAt is int && data.expiresAt > 0
+        && data.createdAt is timestamp;
+    }
+
+    // Validation Blueprint: ScheduledReportRule
+    function isValidScheduledReport(data, scheduleId, userId) {
+      return data.keys().hasAll(['id', 'ownerId', 'reportType', 'frequency', 'recipients', 'enabled', 'nextRunAt', 'createdAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'reportType', 'frequency', 'recipients', 'enabled', 'nextRunAt', 'createdAt'])
+        && data.id is string && isValidId(data.id) && data.id == scheduleId
+        && data.ownerId is string && isValidId(data.ownerId) && data.ownerId == request.auth.uid && data.ownerId == userId
+        && data.reportType is string && data.reportType.size() >= 1 && data.reportType.size() <= 40
+        && data.frequency is string && data.frequency in ['daily', 'weekly', 'monthly']
+        && data.recipients is list && data.recipients.size() >= 1 && data.recipients.size() <= 20
+        && data.recipients[0] is string && data.recipients[0].size() <= 254
+        && data.enabled is bool
+        && data.nextRunAt is int && data.nextRunAt > 0
+        && data.createdAt is timestamp;
+    }
+
+    // Validation Blueprint: AppNotification
+    function isValidAppNotification(data, notifId, userId) {
+      return data.keys().hasAll(['id', 'ownerId', 'titleAr', 'titleEn', 'bodyAr', 'bodyEn', 'category', 'read', 'createdAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'titleAr', 'titleEn', 'bodyAr', 'bodyEn', 'category', 'targetId', 'read', 'createdAt'])
+        && data.id is string && isValidId(data.id) && data.id == notifId
+        && data.ownerId is string && isValidId(data.ownerId) && data.ownerId == request.auth.uid && data.ownerId == userId
+        && data.titleAr is string && data.titleAr.size() >= 1 && data.titleAr.size() <= 200
+        && data.titleEn is string && data.titleEn.size() >= 1 && data.titleEn.size() <= 200
+        && data.bodyAr is string && data.bodyAr.size() <= 600
+        && data.bodyEn is string && data.bodyEn.size() <= 600
+        && data.category is string && data.category in ['publish', 'status_change', 'comment', 'sla_overdue', 'ir_update', 'sync', 'team']
+        && (!('targetId' in data) || (data.targetId is string && data.targetId.size() <= 120))
+        && data.read is bool
+        && data.createdAt is timestamp;
+    }
+
+    // Validation Blueprint: ProjectDocument
+    function isValidProjectDocument(data, docId, userId) {
+      return data.keys().hasAll(['id', 'ownerId', 'docNo', 'title', 'docType', 'disciplineId', 'currentRevision', 'status', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'docNo', 'title', 'docType', 'disciplineId', 'currentRevision', 'status', 'locationZone', 'updatedAt'])
+        && data.id is string && isValidId(data.id) && data.id == docId
+        && data.ownerId is string && isValidId(data.ownerId) && data.ownerId == request.auth.uid && data.ownerId == userId
+        && data.docNo is string && data.docNo.size() >= 1 && data.docNo.size() <= 80
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 300
+        && data.docType is string && data.docType in ['shop_drawing', 'submittal', 'method_statement', 'rfi']
+        && data.disciplineId is string && data.disciplineId.size() <= 64
+        && data.currentRevision is string && data.currentRevision.size() <= 20
+        && data.status is string && data.status in ['draft', 'under_review', 'approved', 'approved_with_comments', 'rejected']
+        && (!('locationZone' in data) || (data.locationZone is string && data.locationZone.size() <= 200))
+        && data.updatedAt is string && data.updatedAt.size() <= 40;
+    }
+
     // User Root Anchor Document (no blanket list)
     match /users/{userId} {
-      allow get: if isOwner(userId) && isValidId(userId) && (resource == null || existing().ownerId == request.auth.uid);
+      allow get: if isOwner(userId) && isValidId(userId);
       allow list: if false;
       allow create: if isOwner(userId)
         && isValidId(userId)
@@ -152,15 +311,32 @@ service cloud.firestore {
       allow update: if isOwner(userId)
         && isValidId(userId)
         && isValidUserAccount(incoming(), userId)
-        && incoming().ownerId == existing().ownerId
-        && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
-        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt']);
+        && (
+          (
+            'ownerId' in existing()
+            && existing().ownerId == request.auth.uid
+            && 'createdAt' in existing()
+            && existing().createdAt is timestamp
+            && 'status' in existing()
+            && incoming().ownerId == existing().ownerId
+            && incoming().createdAt == existing().createdAt
+            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt'])
+          ) || (
+            (!('ownerId' in existing()) || existing().ownerId == request.auth.uid)
+            && !isValidUserAccount(existing(), userId)
+            && (
+              ('createdAt' in existing() && existing().createdAt is timestamp)
+                ? incoming().createdAt == existing().createdAt
+                : incoming().createdAt == request.time
+            )
+          )
+        );
       allow delete: if false;
 
       // Private PII Subcollection
       match /private/{docId} {
-        allow get: if isOwner(userId) && isValidId(docId) && (resource == null || existing().ownerId == request.auth.uid);
+        allow get: if isOwner(userId) && isValidId(docId) && docId == 'info';
         allow list: if false;
         allow create: if isOwner(userId)
           && isValidId(docId)
@@ -173,17 +349,33 @@ service cloud.firestore {
           && isValidId(docId)
           && docId == 'info'
           && isValidUserPrivateInfo(incoming(), userId)
-          && incoming().ownerId == existing().ownerId
-          && incoming().createdAt == existing().createdAt
           && incoming().updatedAt == request.time
-          && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'lastDevice', 'updatedAt'])
-          && hasValidParentUser(userId);
+          && hasValidParentUser(userId)
+          && (
+            (
+              'ownerId' in existing()
+              && existing().ownerId == request.auth.uid
+              && 'createdAt' in existing()
+              && existing().createdAt is timestamp
+              && incoming().ownerId == existing().ownerId
+              && incoming().createdAt == existing().createdAt
+              && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'lastDevice', 'updatedAt'])
+            ) || (
+              (!('ownerId' in existing()) || existing().ownerId == request.auth.uid)
+              && !isValidUserPrivateInfo(existing(), userId)
+              && (
+                ('createdAt' in existing() && existing().createdAt is timestamp)
+                  ? incoming().createdAt == existing().createdAt
+                  : incoming().createdAt == request.time
+              )
+            )
+          );
         allow delete: if false;
       }
 
       // Synced Observations Subcollection
       match /observations/{obsId} {
-        allow get: if isOwner(userId) && isValidId(obsId) && (resource == null || existing().ownerId == request.auth.uid);
+        allow get: if isOwner(userId) && isValidId(obsId);
         allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
         allow create: if isOwner(userId)
           && isValidId(obsId)
@@ -194,21 +386,57 @@ service cloud.firestore {
         allow update: if isOwner(userId)
           && isValidId(obsId)
           && isValidCloudObservation(incoming(), obsId, userId)
-          && incoming().ownerId == existing().ownerId
-          && incoming().id == existing().id
-          && incoming().createdAt == existing().createdAt
-          && incoming().clientCreatedAt == existing().clientCreatedAt
           && incoming().updatedAt == request.time
+          && hasValidParentUser(userId)
           && (
-            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'clientUpdatedAt', 'updatedAt']) ||
-            incoming().diff(existing()).affectedKeys().hasOnly([
-              'serialNumber', 'disciplineId', 'title', 'description',
-              'locationZone', 'drawingReference', 'pinX', 'pinY',
-              'status', 'priority', 'contractor', 'inspectorName',
-              'sourceDevice', 'photoMediaIds', 'clientUpdatedAt', 'updatedAt'
-            ])
-          )
-          && hasValidParentUser(userId);
+            (
+              'ownerId' in existing()
+              && existing().ownerId == request.auth.uid
+              && 'id' in existing()
+              && existing().id == obsId
+              && 'createdAt' in existing()
+              && existing().createdAt is timestamp
+              && 'clientCreatedAt' in existing()
+              && incoming().ownerId == existing().ownerId
+              && incoming().id == existing().id
+              && incoming().createdAt == existing().createdAt
+              && incoming().clientCreatedAt == existing().clientCreatedAt
+              && (
+                !('revision' in incoming()) ||
+                !('revision' in existing()) ||
+                (existing().revision is int && incoming().revision == existing().revision + 1 && (!('baseRevision' in incoming()) || incoming().baseRevision == existing().revision))
+              )
+              && (
+                incoming().diff(existing()).affectedKeys().hasOnly(['status', 'closedAt', 'clientUpdatedAt', 'updatedAt', 'revision', 'baseRevision', 'clientOperationId', 'workState', 'syncState', 'approvalState']) ||
+                incoming().diff(existing()).affectedKeys().hasOnly([
+                  'serialNumber', 'disciplineId', 'subDiscipline', 'targetModule', 'title', 'description',
+                  'locationZone', 'drawingReference', 'pinX', 'pinY',
+                  'status', 'priority', 'contractor', 'assignedTo', 'dueDate', 'reviewStage', 'inspectorName',
+                  'sourceDevice', 'photoMediaIds', 'afterPhotoMediaIds', 'closedAt', 'clientUpdatedAt', 'updatedAt',
+                  'revision', 'baseRevision', 'clientOperationId', 'workState', 'syncState', 'approvalState', 'gpsCoords', 'customFields'
+                ])
+              )
+            ) || (
+              (!('ownerId' in existing()) || existing().ownerId == request.auth.uid)
+              && (
+                !('ownerId' in existing())
+                || !('id' in existing())
+                || existing().id != obsId
+                || !('createdAt' in existing())
+                || !(existing().createdAt is timestamp)
+                || !('clientCreatedAt' in existing())
+                || !('revision' in existing())
+                || !(existing().revision is int)
+                || existing().revision < 1
+                || !isValidCloudObservation(existing(), obsId, userId)
+              )
+              && (
+                ('createdAt' in existing() && existing().createdAt is timestamp)
+                  ? incoming().createdAt == existing().createdAt
+                  : incoming().createdAt == request.time
+              )
+            )
+          );
         allow delete: if isOwner(userId)
           && isValidId(obsId)
           && existing().ownerId == request.auth.uid
@@ -217,7 +445,7 @@ service cloud.firestore {
 
       // Synced Daily Field Photos Subcollection
       match /dailyPhotos/{photoId} {
-        allow get: if isOwner(userId) && isValidId(photoId) && (resource == null || existing().ownerId == request.auth.uid);
+        allow get: if isOwner(userId) && isValidId(photoId);
         allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
         allow create: if isOwner(userId)
           && isValidId(photoId)
@@ -228,14 +456,32 @@ service cloud.firestore {
         allow update: if isOwner(userId)
           && isValidId(photoId)
           && isValidCloudDailyPhoto(incoming(), photoId, userId)
-          && incoming().ownerId == existing().ownerId
-          && incoming().id == existing().id
-          && incoming().createdAt == existing().createdAt
           && incoming().updatedAt == request.time
-          && incoming().diff(existing()).affectedKeys().hasOnly([
-            'zone', 'disciplineId', 'caption', 'linkedObservationId', 'updatedAt'
-          ])
-          && hasValidParentUser(userId);
+          && hasValidParentUser(userId)
+          && (
+            (
+              'ownerId' in existing()
+              && existing().ownerId == request.auth.uid
+              && 'id' in existing()
+              && existing().id == photoId
+              && 'createdAt' in existing()
+              && existing().createdAt is timestamp
+              && incoming().ownerId == existing().ownerId
+              && incoming().id == existing().id
+              && incoming().createdAt == existing().createdAt
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'zone', 'disciplineId', 'subDiscipline', 'targetModule', 'caption', 'linkedObservationId', 'updatedAt'
+              ])
+            ) || (
+              (!('ownerId' in existing()) || existing().ownerId == request.auth.uid)
+              && !isValidCloudDailyPhoto(existing(), photoId, userId)
+              && (
+                ('createdAt' in existing() && existing().createdAt is timestamp)
+                  ? incoming().createdAt == existing().createdAt
+                  : incoming().createdAt == request.time
+              )
+            )
+          );
         allow delete: if isOwner(userId)
           && isValidId(photoId)
           && existing().ownerId == request.auth.uid
@@ -244,7 +490,7 @@ service cloud.firestore {
 
       // Synced Media Chunks Subcollection (< 650 KB compressed JPEG payloads)
       match /mediaChunks/{chunkId} {
-        allow get: if isOwner(userId) && isValidId(chunkId) && (resource == null || existing().ownerId == request.auth.uid);
+        allow get: if isOwner(userId) && isValidId(chunkId);
         allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
         allow create: if isOwner(userId)
           && isValidId(chunkId)
@@ -256,6 +502,306 @@ service cloud.firestore {
           && isValidId(chunkId)
           && existing().ownerId == request.auth.uid
           && hasValidParentUser(userId);
+      }
+
+      // Indexed Firebase Storage Media Metadata Subcollection
+      match /mediaMetadata/{mediaId} {
+        allow get: if isOwner(userId) && isValidId(mediaId);
+        allow list: if isOwner(userId) && existing().uploadedBy == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(mediaId)
+          && isValidMediaMetadata(incoming(), mediaId, userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && hasValidParentUser(userId);
+        allow update: if false;
+        allow delete: if isOwner(userId)
+          && isValidId(mediaId)
+          && existing().uploadedBy == request.auth.uid
+          && hasValidParentUser(userId);
+      }
+
+      // Synced Workspace State Subcollection (Work PC <-> Home PC)
+      match /workspace/{docId} {
+        allow get: if isOwner(userId) && isValidId(docId) && docId == 'state';
+        allow list: if false;
+        allow create: if isOwner(userId)
+          && isValidId(docId)
+          && isValidWorkspaceState(incoming(), docId, userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && hasValidParentUser(userId);
+        allow update: if isOwner(userId)
+          && isValidId(docId)
+          && isValidWorkspaceState(incoming(), docId, userId)
+          && incoming().updatedAt == request.time
+          && hasValidParentUser(userId)
+          && (
+            (
+              'ownerId' in existing()
+              && existing().ownerId == request.auth.uid
+              && 'createdAt' in existing()
+              && existing().createdAt is timestamp
+              && incoming().ownerId == existing().ownerId
+              && incoming().createdAt == existing().createdAt
+              && incoming().diff(existing()).affectedKeys().hasOnly(['workspacePayload', 'version', 'sourceDevice', 'updatedAt'])
+            ) || (
+              (!('ownerId' in existing()) || existing().ownerId == request.auth.uid)
+              && !isValidWorkspaceState(existing(), docId, userId)
+              && (
+                ('createdAt' in existing() && existing().createdAt is timestamp)
+                  ? incoming().createdAt == existing().createdAt
+                  : incoming().createdAt == request.time
+              )
+            )
+          );
+        allow delete: if false;
+      }
+
+      // Shared Report Snapshots (Owner-Isolated)
+      match /sharedReports/{reportId} {
+        allow get: if isOwner(userId) && isValidId(reportId) && (resource == null || existing().ownerId == request.auth.uid);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(reportId)
+          && isValidSharedReport(incoming(), reportId, userId)
+          && incoming().createdAt == request.time
+          && hasValidParentUser(userId);
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(reportId) && existing().ownerId == request.auth.uid && hasValidParentUser(userId);
+      }
+
+      // Scheduled Report Rules (Owner-Isolated)
+      match /scheduledReports/{scheduleId} {
+        allow get: if isOwner(userId) && isValidId(scheduleId) && (resource == null || existing().ownerId == request.auth.uid);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(scheduleId)
+          && isValidScheduledReport(incoming(), scheduleId, userId)
+          && incoming().createdAt == request.time
+          && hasValidParentUser(userId);
+        allow update: if isOwner(userId)
+          && isValidId(scheduleId)
+          && isValidScheduledReport(incoming(), scheduleId, userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().id == existing().id
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['enabled', 'nextRunAt'])
+          && hasValidParentUser(userId);
+        allow delete: if isOwner(userId) && isValidId(scheduleId) && existing().ownerId == request.auth.uid && hasValidParentUser(userId);
+      }
+
+      // Owner-Isolated Notifications Subcollection
+      match /notifications/{notifId} {
+        allow get: if isOwner(userId) && isValidId(notifId) && (resource == null || existing().ownerId == request.auth.uid);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(notifId)
+          && isValidAppNotification(incoming(), notifId, userId)
+          && incoming().createdAt == request.time
+          && hasValidParentUser(userId);
+        allow update: if isOwner(userId)
+          && isValidId(notifId)
+          && isValidAppNotification(incoming(), notifId, userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().id == existing().id
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['read'])
+          && hasValidParentUser(userId);
+        allow delete: if isOwner(userId) && isValidId(notifId) && existing().ownerId == request.auth.uid && hasValidParentUser(userId);
+      }
+
+      // Owner-Isolated Document Control Subcollection
+      match /documents/{docId} {
+        allow get: if isOwner(userId) && isValidId(docId) && (resource == null || existing().ownerId == request.auth.uid);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(docId)
+          && isValidProjectDocument(incoming(), docId, userId)
+          && hasValidParentUser(userId);
+        allow update: if isOwner(userId)
+          && isValidId(docId)
+          && isValidProjectDocument(incoming(), docId, userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().id == existing().id
+          && hasValidParentUser(userId);
+        allow delete: if isOwner(userId) && isValidId(docId) && existing().ownerId == request.auth.uid && hasValidParentUser(userId);
+      }
+    }
+
+    // Team Collaboration Helpers
+    function isTeamMember(wsId) {
+      return isSignedIn()
+        && isValidId(wsId)
+        && exists(/databases/$(database)/documents/teamWorkspaces/$(wsId)/members/$(request.auth.uid));
+    }
+
+    function teamRole(wsId) {
+      return get(/databases/$(database)/documents/teamWorkspaces/$(wsId)/members/$(request.auth.uid)).data.role;
+    }
+
+    function isValidTeamWorkspace(data, wsId) {
+      return data.keys().hasAll(['id', 'ownerId', 'name', 'joinCode', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'name', 'joinCode', 'createdAt', 'updatedAt'])
+        && data.id is string && isValidId(data.id) && data.id == wsId
+        && data.ownerId is string && isValidId(data.ownerId) && data.ownerId == request.auth.uid
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 160
+        && data.joinCode is string && data.joinCode.size() >= 4 && data.joinCode.size() <= 24
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTeamMember(data, memberUid) {
+      return data.keys().hasAll(['uid', 'role', 'displayName', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'role', 'displayName', 'joinCode', 'createdAt', 'updatedAt'])
+        && data.uid is string && isValidId(data.uid) && data.uid == memberUid
+        && data.role is string && data.role in ['owner', 'consultant', 'site_engineer', 'viewer']
+        && data.displayName is string && data.displayName.size() <= 120
+        && (!('joinCode' in data) || (data.joinCode is string && data.joinCode.size() <= 24))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTeamObservation(data, obsId, wsId) {
+      return data.keys().hasAll([
+          'id', 'workspaceId', 'authorUid', 'serialNumber', 'disciplineId', 'title',
+          'description', 'locationZone', 'pinX', 'pinY', 'status', 'priority',
+          'clientUpdatedAt', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'workspaceId', 'authorUid', 'serialNumber', 'disciplineId', 'subDiscipline', 'title',
+          'description', 'locationZone', 'pinX', 'pinY', 'status', 'priority',
+          'contractor', 'assignedTo', 'dueDate', 'reviewStage', 'inspectorName', 'closedAt', 'clientUpdatedAt',
+          'clientOperationId', 'revision', 'baseRevision', 'workState', 'approvalState',
+          'gpsCoords', 'createdAt', 'updatedAt'
+        ])
+        && data.id is string && isValidId(data.id) && data.id == obsId
+        && data.workspaceId is string && isValidId(data.workspaceId) && data.workspaceId == wsId
+        && data.authorUid is string && isValidId(data.authorUid)
+        && data.serialNumber is string && data.serialNumber.size() >= 1 && data.serialNumber.size() <= 40
+        && data.disciplineId is string && data.disciplineId.size() >= 1 && data.disciplineId.size() <= 64
+        && (!('subDiscipline' in data) || (data.subDiscipline is string && data.subDiscipline.size() <= 120))
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 300
+        && data.description is string && data.description.size() <= 4000
+        && data.locationZone is string && data.locationZone.size() >= 1 && data.locationZone.size() <= 200
+        && (data.pinX is float || data.pinX is int) && data.pinX >= 0 && data.pinX <= 100
+        && (data.pinY is float || data.pinY is int) && data.pinY >= 0 && data.pinY <= 100
+        && data.status is string && data.status in ['open', 'in_progress', 'verified', 'reopened', 'closed', 'disputed', 'distributed']
+        && data.priority is string && data.priority in ['critical', 'high', 'medium', 'low']
+        && (!('contractor' in data) || (data.contractor is string && data.contractor.size() <= 200))
+        && (!('assignedTo' in data) || (data.assignedTo is string && data.assignedTo.size() <= 160))
+        && (!('dueDate' in data) || (data.dueDate is string && data.dueDate.size() <= 40))
+        && (!('reviewStage' in data) || isValidReviewStage(data.reviewStage))
+        && (!('inspectorName' in data) || (data.inspectorName is string && data.inspectorName.size() <= 200))
+        && (!('closedAt' in data) || (data.closedAt is string && data.closedAt.size() <= 40))
+        && hasValidOperationId(data)
+        && hasValidRevision(data)
+        && (!('baseRevision' in data) || (data.baseRevision is int && data.baseRevision >= 0 && data.baseRevision <= 1000000))
+        && (!('workState' in data) || isValidWorkState(data.workState))
+        && (!('approvalState' in data) || isValidApprovalState(data.approvalState))
+        && (!('gpsCoords' in data) || isValidGpsCoords(data.gpsCoords))
+        && data.clientUpdatedAt is string && data.clientUpdatedAt.size() <= 40
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Shared Project Team Workspaces (Multi-Engineer Collaboration with RBAC)
+    match /teamWorkspaces/{workspaceId} {
+      allow get: if isSignedIn() && isValidId(workspaceId) && (resource == null || isTeamMember(workspaceId) || existing().ownerId == request.auth.uid);
+      allow list: if false;
+      allow create: if isSignedIn()
+        && isValidId(workspaceId)
+        && isValidTeamWorkspace(incoming(), workspaceId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isTeamMember(workspaceId)
+        && teamRole(workspaceId) == 'owner'
+        && isValidTeamWorkspace(incoming(), workspaceId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'joinCode', 'updatedAt']);
+      allow delete: if false;
+
+      match /members/{memberUid} {
+        allow get: if isTeamMember(workspaceId) && isValidId(memberUid);
+        allow list: if isTeamMember(workspaceId) && existing().role in ['owner', 'consultant', 'site_engineer', 'viewer'];
+        allow create: if isSignedIn()
+          && isValidId(memberUid)
+          && isValidTeamMember(incoming(), memberUid)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && (
+            (memberUid == request.auth.uid && incoming().role == 'owner' && existsAfter(/databases/$(database)/documents/teamWorkspaces/$(workspaceId)) && getAfter(/databases/$(database)/documents/teamWorkspaces/$(workspaceId)).data.ownerId == request.auth.uid) ||
+            (memberUid == request.auth.uid && incoming().role == 'site_engineer' && exists(/databases/$(database)/documents/teamWorkspaces/$(workspaceId)) && incoming().joinCode == get(/databases/$(database)/documents/teamWorkspaces/$(workspaceId)).data.joinCode) ||
+            (isTeamMember(workspaceId) && teamRole(workspaceId) == 'owner')
+          );
+        allow update: if isTeamMember(workspaceId)
+          && teamRole(workspaceId) == 'owner'
+          && isValidId(memberUid)
+          && isValidTeamMember(incoming(), memberUid)
+          && incoming().uid == existing().uid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['role', 'displayName', 'updatedAt']);
+        allow delete: if isTeamMember(workspaceId) && (
+          (teamRole(workspaceId) == 'owner' && memberUid != request.auth.uid) ||
+          (memberUid == request.auth.uid && teamRole(workspaceId) != 'owner')
+        );
+      }
+
+      match /observations/{obsId} {
+        allow get: if isTeamMember(workspaceId) && isValidId(obsId);
+        allow list: if isTeamMember(workspaceId) && existing().workspaceId == workspaceId;
+        allow create: if isTeamMember(workspaceId)
+          && isValidId(obsId)
+          && teamRole(workspaceId) in ['owner', 'consultant', 'site_engineer']
+          && incoming().authorUid == request.auth.uid
+          && isValidTeamObservation(incoming(), obsId, workspaceId)
+          && (!('workState' in incoming()) || incoming().workState in ['draft', 'in_progress', 'submitted'] || teamRole(workspaceId) in ['owner', 'consultant'])
+          && (!('approvalState' in incoming()) || incoming().approvalState != 'approved' || teamRole(workspaceId) in ['owner', 'consultant'])
+          && (!('reviewStage' in incoming()) || incoming().reviewStage in ['open', 'contractor_fixed'] || teamRole(workspaceId) in ['owner', 'consultant'])
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isTeamMember(workspaceId)
+          && isValidId(obsId)
+          && teamRole(workspaceId) in ['owner', 'consultant', 'site_engineer']
+          && isValidTeamObservation(incoming(), obsId, workspaceId)
+          && incoming().id == existing().id
+          && incoming().workspaceId == existing().workspaceId
+          && incoming().authorUid == existing().authorUid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            !('revision' in incoming()) ||
+            !('revision' in existing()) ||
+            (incoming().revision == existing().revision + 1 && (!('baseRevision' in incoming()) || incoming().baseRevision == existing().revision))
+          )
+          && (
+            (
+              teamRole(workspaceId) in ['owner', 'consultant']
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'serialNumber', 'disciplineId', 'subDiscipline', 'title', 'description',
+                'locationZone', 'pinX', 'pinY', 'status', 'priority', 'contractor',
+                'assignedTo', 'dueDate', 'reviewStage', 'inspectorName', 'closedAt',
+                'clientUpdatedAt', 'updatedAt', 'revision', 'baseRevision',
+                'clientOperationId', 'workState', 'approvalState', 'gpsCoords'
+              ])
+            ) ||
+            (
+              teamRole(workspaceId) == 'site_engineer'
+              && incoming().status in ['open', 'in_progress']
+              && (!('workState' in incoming()) || incoming().workState in ['draft', 'in_progress', 'submitted'])
+              && (!('approvalState' in incoming()) || incoming().approvalState in ['not_required', 'pending'])
+              && (!('reviewStage' in incoming()) || incoming().reviewStage in ['open', 'contractor_fixed'])
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'title', 'description', 'locationZone', 'subDiscipline', 'pinX', 'pinY',
+                'status', 'priority', 'assignedTo', 'reviewStage', 'clientUpdatedAt', 'updatedAt',
+                'revision', 'baseRevision', 'clientOperationId', 'workState'
+              ])
+            )
+          );
+        allow delete: if isTeamMember(workspaceId) && isValidId(obsId) && teamRole(workspaceId) in ['owner', 'consultant'];
       }
     }
   }

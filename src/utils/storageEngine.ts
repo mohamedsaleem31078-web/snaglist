@@ -1,9 +1,14 @@
+import { normalizeSyncOperationState, type SyncOperation } from '../domain/domainState';
+import type { VersionedObservationRecord } from './conflictResolver';
 import { STORAGE_KEYS } from './helpers';
 
 const DB_NAME = 'gem_v6_enterprise_db';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 const STORE_RECORDS = 'records';
+const STORE_META_INDEX = 'meta_index';
 const LEGACY_SNAPSHOT_KEY = 'gem_legacy_backup_v2';
+const DAILY_SNAPSHOT_PREFIX = 'gem_daily_snapshot_';
+const MAX_DAILY_SNAPSHOTS = 7;
 
 export const V6_STORE_KEYS = {
   ...STORAGE_KEYS,
@@ -15,6 +20,13 @@ export const V6_STORE_KEYS = {
   MIGRATION_META: 'gem_v6_migration_meta',
   PENDING_CLOUD_SYNC: 'gem_pending_cloud_sync_v1',
   CLOUD_SYNCED_MAP: 'gem_cloud_synced_map_v1',
+  SYNC_OPERATIONS_QUEUE: 'gem_sync_operations_queue_v1',
+  BASE_REVISIONS: 'gem_base_revisions_v1',
+  SAVED_SEARCH_VIEWS: 'gem_saved_search_views_v1',
+  MEDIA_METADATA_CACHE: 'gem_media_metadata_cache_v1',
+  COMPACT_FALLBACK: 'gem_observations_compact_v1',
+  NOTIFICATIONS: 'gem_notifications_v1',
+  PROJECT_DOCUMENTS: 'gem_project_documents_v1',
 } as const;
 
 export interface MigrationStatus {
@@ -33,10 +45,13 @@ function openDatabase(): Promise<IDBDatabase | null> {
     }
     try {
       const req = window.indexedDB.open(DB_NAME, DB_VERSION);
-      req.onupgradeneeded = () => {
+      req.onupgradeneeded = (event) => {
         const db = req.result;
         if (!db.objectStoreNames.contains(STORE_RECORDS)) {
           db.createObjectStore(STORE_RECORDS);
+        }
+        if ((event.oldVersion < 2 || !db.objectStoreNames.contains(STORE_META_INDEX)) && !db.objectStoreNames.contains(STORE_META_INDEX)) {
+          db.createObjectStore(STORE_META_INDEX);
         }
       };
       req.onsuccess = () => resolve(req.result);
@@ -93,6 +108,28 @@ export async function idbSet(key: string, value: unknown): Promise<boolean> {
   });
 }
 
+export async function idbDelete(key: string): Promise<boolean> {
+  const db = await openDatabase();
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.removeItem(key);
+    }
+  } catch {
+    // ignore
+  }
+  if (!db) return true;
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(STORE_RECORDS, 'readwrite');
+      const req = tx.objectStore(STORE_RECORDS).delete(key);
+      req.onsuccess = () => resolve(true);
+      req.onerror = () => resolve(false);
+    } catch {
+      resolve(false);
+    }
+  });
+}
+
 export async function idbGetAllKeys(): Promise<string[]> {
   const db = await openDatabase();
   if (!db) {
@@ -111,10 +148,89 @@ export async function idbGetAllKeys(): Promise<string[]> {
   });
 }
 
+// ============================================================================
+// SyncOperation Queue & Base Snapshot Persistence (Offline-First Guarantees)
+// ============================================================================
+
+export async function loadSyncOperations(): Promise<SyncOperation[]> {
+  const list = await idbGet<SyncOperation[]>(V6_STORE_KEYS.SYNC_OPERATIONS_QUEUE);
+  if (!Array.isArray(list)) return [];
+  return list.map((op) => ({
+    ...op,
+    state: normalizeSyncOperationState(op?.state),
+  }));
+}
+
+export async function saveSyncOperations(ops: SyncOperation[]): Promise<boolean> {
+  return idbSet(V6_STORE_KEYS.SYNC_OPERATIONS_QUEUE, ops);
+}
+
+export async function upsertSyncOperation(op: SyncOperation): Promise<SyncOperation[]> {
+  const normalizedOp: SyncOperation = {
+    ...op,
+    state: normalizeSyncOperationState(op.state),
+  };
+  const existing = await loadSyncOperations();
+  const idx = existing.findIndex(
+    (item) =>
+      item.clientOperationId === normalizedOp.clientOperationId ||
+      (item.entityType === normalizedOp.entityType &&
+        item.entityId === normalizedOp.entityId &&
+        item.operation === normalizedOp.operation &&
+        item.state !== 'conflict' &&
+        item.state !== 'confirmed')
+  );
+  const next = [...existing];
+  if (idx >= 0) {
+    next[idx] = normalizedOp;
+  } else {
+    next.push(normalizedOp);
+  }
+  await saveSyncOperations(next);
+  return next;
+}
+
+export async function markSyncOperationsState(
+  clientOperationIds: string[],
+  state: SyncOperation['state'],
+  lastError?: string
+): Promise<SyncOperation[]> {
+  const normalizedState = normalizeSyncOperationState(state);
+  const idSet = new Set(clientOperationIds);
+  const existing = await loadSyncOperations();
+  const next = existing.map((op) =>
+    idSet.has(op.clientOperationId)
+      ? {
+          ...op,
+          state: normalizedState,
+          attempts: normalizedState === 'inflight' ? op.attempts + 1 : op.attempts,
+          lastError,
+        }
+      : op
+  );
+  await saveSyncOperations(next);
+  return next;
+}
+
+export async function removeConfirmedSyncOperations(clientOperationIds: string[]): Promise<SyncOperation[]> {
+  const idSet = new Set(clientOperationIds);
+  const existing = await loadSyncOperations();
+  const next = existing.filter((op) => !idSet.has(op.clientOperationId));
+  await saveSyncOperations(next);
+  return next;
+}
+
+export async function loadBaseSnapshots(): Promise<Record<string, VersionedObservationRecord>> {
+  const map = await idbGet<Record<string, VersionedObservationRecord>>(V6_STORE_KEYS.BASE_REVISIONS);
+  return map && typeof map === 'object' ? map : {};
+}
+
+export async function saveBaseSnapshots(map: Record<string, VersionedObservationRecord>): Promise<boolean> {
+  return idbSet(V6_STORE_KEYS.BASE_REVISIONS, map);
+}
+
 /**
  * Safe First-Run Migration from V5 localStorage -> V6 IndexedDB
- * Never deletes existing localStorage records; freezes a snapshot inside IndexedDB
- * for immediate rollback if ever needed.
  */
 export async function runSafeMigrationIfNeeded(): Promise<MigrationStatus> {
   const db = await openDatabase();
@@ -131,14 +247,12 @@ export async function runSafeMigrationIfNeeded(): Promise<MigrationStatus> {
         if (raw) {
           const parsed = JSON.parse(raw);
           legacySnapshotData[lsKey] = parsed;
-          // Seed IndexedDB if not already written
           const currentVal = await idbGet(lsKey);
           if (currentVal === null) {
             await idbSet(lsKey, parsed);
           }
         }
       } catch {
-        // Ignore malformed legacy entry
         void label;
       }
     }
@@ -207,6 +321,28 @@ export async function calculateStorageFootprintKB(): Promise<{ totalKB: number; 
 }
 
 /**
+ * Clears ONLY disposable local caches (media upload ledger, synced thumbnails, cache keys)
+ * while NEVER deleting cloud records or unconfirmed local SyncOperations.
+ */
+export async function clearLocalCacheOnly(): Promise<{ freedKB: number; preservedPendingOps: number }> {
+  const before = await calculateStorageFootprintKB();
+  const pendingOps = (await loadSyncOperations()).filter((op) => op.state !== 'confirmed');
+
+  const disposableKeys = [
+    'gem_cloud_uploaded_chunks_v1',
+    V6_STORE_KEYS.MEDIA_METADATA_CACHE,
+    V6_STORE_KEYS.CLOUD_SYNCED_MAP,
+  ];
+  await Promise.all(disposableKeys.map((key) => idbDelete(key)));
+
+  const after = await calculateStorageFootprintKB();
+  return {
+    freedKB: Math.max(0, before.totalKB - after.totalKB),
+    preservedPendingOps: pendingOps.length,
+  };
+}
+
+/**
  * Restores the pre-V6 legacy localStorage snapshot into active state (Rollback mechanism)
  */
 export async function getPreV6RollbackSnapshot(): Promise<Record<string, any> | null> {
@@ -235,4 +371,199 @@ export async function clearAndResetAllStorage(): Promise<void> {
       }
     });
   }
+}
+
+// ============================================================================
+// [S1-05] Startup Observation Validation & Sanitization
+// ============================================================================
+const ALLOWED_OBS_STATUSES = new Set([
+  'open',
+  'in_progress',
+  'verified',
+  'reopened',
+  'closed',
+  'disputed',
+  'distributed',
+]);
+
+export function validateAndSanitizeObservations<T extends Record<string, any>>(rawList: unknown): T[] {
+  if (!Array.isArray(rawList)) return [];
+  const seenIds = new Set<string>();
+  const sanitized: T[] = [];
+
+  for (const raw of rawList) {
+    if (!raw || typeof raw !== 'object') continue;
+    const rec = raw as Record<string, any>;
+    const id = typeof rec.id === 'string' && rec.id.trim() ? rec.id.trim() : '';
+    if (!id || seenIds.has(id)) continue;
+    seenIds.add(id);
+
+    const rawPin = rec.pin && typeof rec.pin === 'object' ? rec.pin : {};
+    const px = Number(rawPin.x);
+    const py = Number(rawPin.y);
+    const safePin = {
+      x: Number.isFinite(px) ? Math.max(0, Math.min(100, px)) : 50,
+      y: Number.isFinite(py) ? Math.max(0, Math.min(100, py)) : 50,
+    };
+
+    const rawPhotos = Array.isArray(rec.photos) ? rec.photos : [];
+    const safePhotos = rawPhotos.filter(
+      (p: any) =>
+        p &&
+        typeof p === 'object' &&
+        typeof p.id === 'string' &&
+        (typeof p.originalUrl === 'string' || typeof p.downloadUrl === 'string' || typeof p.thumbnailUrl === 'string')
+    );
+
+    const safeStatus =
+      typeof rec.status === 'string' && ALLOWED_OBS_STATUSES.has(rec.status) ? rec.status : 'open';
+
+    sanitized.push({
+      ...rec,
+      id,
+      serialNumber:
+        typeof rec.serialNumber === 'string' && rec.serialNumber.trim() ? rec.serialNumber.trim() : `GEM-${sanitized.length + 1}`,
+      disciplineId: typeof rec.disciplineId === 'string' && rec.disciplineId.trim() ? rec.disciplineId.trim() : 'arch',
+      title: typeof rec.title === 'string' ? rec.title : '',
+      description: typeof rec.description === 'string' ? rec.description : '',
+      locationZone: typeof rec.locationZone === 'string' && rec.locationZone.trim() ? rec.locationZone.trim() : 'Piazza',
+      status: safeStatus,
+      pin: safePin,
+      photos: safePhotos,
+      createdAt: typeof rec.createdAt === 'string' && rec.createdAt ? rec.createdAt : new Date().toISOString().slice(0, 10),
+    } as unknown as T);
+  }
+
+  return sanitized;
+}
+
+// ============================================================================
+// [S1-02] Immediate Single-Record Persistence (No Debounce Loss on Crash)
+// ============================================================================
+export async function saveObservationImmediate<T extends { id: string }>(
+  obs: T,
+  allObservationsSnapshot?: T[]
+): Promise<boolean> {
+  try {
+    await idbSet(`gem_immediate_obs_${obs.id}`, { obs, savedAt: new Date().toISOString() });
+    if (allObservationsSnapshot) {
+      await idbSet(V6_STORE_KEYS.OBSERVATIONS, allObservationsSnapshot);
+    } else {
+      const existing = await idbGet<T[]>(V6_STORE_KEYS.OBSERVATIONS);
+      if (Array.isArray(existing)) {
+        const idx = existing.findIndex((item) => item && item.id === obs.id);
+        const next = idx >= 0 ? existing.map((item, i) => (i === idx ? obs : item)) : [obs, ...existing];
+        await idbSet(V6_STORE_KEYS.OBSERVATIONS, next);
+      }
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// ============================================================================
+// [S3-02] Rolling 7-Day Daily Automatic Snapshots
+// ============================================================================
+export interface DailyBackupSnapshotMeta {
+  key: string;
+  date: string;
+  savedAt: string;
+  observationCount: number;
+  photoCount: number;
+}
+
+export interface DailyBackupSnapshotPayload {
+  date: string;
+  savedAt: string;
+  observations: any[];
+  dailyPhotos: any[];
+}
+
+export async function saveDailyBackupSnapshot(
+  observations: any[],
+  dailyPhotos: any[],
+  force = false
+): Promise<DailyBackupSnapshotMeta | null> {
+  const today = new Date().toISOString().slice(0, 10);
+  const key = `${DAILY_SNAPSHOT_PREFIX}${today}`;
+
+  if (!force) {
+    const existing = await idbGet<DailyBackupSnapshotPayload>(key);
+    if (existing && existing.observations?.length === observations.length && existing.dailyPhotos?.length === dailyPhotos.length) {
+      return {
+        key,
+        date: existing.date,
+        savedAt: existing.savedAt,
+        observationCount: existing.observations.length,
+        photoCount: existing.dailyPhotos.length,
+      };
+    }
+  }
+
+  const payload: DailyBackupSnapshotPayload = {
+    date: today,
+    savedAt: new Date().toISOString(),
+    observations,
+    dailyPhotos,
+  };
+  await idbSet(key, payload);
+
+  // Prune snapshots older than 7 days
+  try {
+    const allKeys = await idbGetAllKeys();
+    const snapKeys = allKeys.filter((k) => typeof k === 'string' && k.startsWith(DAILY_SNAPSHOT_PREFIX)).sort();
+    if (snapKeys.length > MAX_DAILY_SNAPSHOTS) {
+      const toRemove = snapKeys.slice(0, snapKeys.length - MAX_DAILY_SNAPSHOTS);
+      await Promise.all(toRemove.map((k) => idbDelete(k)));
+    }
+  } catch {
+    // non-fatal pruning miss
+  }
+
+  return {
+    key,
+    date: payload.date,
+    savedAt: payload.savedAt,
+    observationCount: observations.length,
+    photoCount: dailyPhotos.length,
+  };
+}
+
+export async function listDailyBackupSnapshots(): Promise<DailyBackupSnapshotMeta[]> {
+  try {
+    const allKeys = await idbGetAllKeys();
+    const snapKeys = allKeys
+      .filter((k) => typeof k === 'string' && k.startsWith(DAILY_SNAPSHOT_PREFIX))
+      .sort()
+      .reverse();
+
+    const metas: DailyBackupSnapshotMeta[] = [];
+    for (const key of snapKeys) {
+      const data = await idbGet<DailyBackupSnapshotPayload>(key);
+      if (data && Array.isArray(data.observations)) {
+        metas.push({
+          key,
+          date: data.date || key.replace(DAILY_SNAPSHOT_PREFIX, ''),
+          savedAt: data.savedAt || '',
+          observationCount: data.observations.length,
+          photoCount: Array.isArray(data.dailyPhotos) ? data.dailyPhotos.length : 0,
+        });
+      }
+    }
+    return metas;
+  } catch {
+    return [];
+  }
+}
+
+export async function restoreDailyBackupSnapshot(
+  key: string
+): Promise<{ observations: any[]; dailyPhotos: any[] } | null> {
+  const data = await idbGet<DailyBackupSnapshotPayload>(key);
+  if (!data || !Array.isArray(data.observations)) return null;
+  return {
+    observations: validateAndSanitizeObservations(data.observations),
+    dailyPhotos: Array.isArray(data.dailyPhotos) ? data.dailyPhotos : [],
+  };
 }

@@ -29,12 +29,16 @@ ROOT_FILES = [
     'firebase-blueprint.json',
     'firestore.rules',
     'eslint.config.js',
+    'README.md',
+    'CHANGELOG.md',
+    'security_spec.md',
 ]
 
 INCLUDE_DIRS = [
     'src',
     'scripts',
     'public',
+    'tests',
 ]
 
 EXCLUDED_DIR_NAMES = {

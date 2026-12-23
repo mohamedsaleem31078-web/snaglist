@@ -1,0 +1,1303 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GEM Master Package (79 files)</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Segoe UI',Tahoma,Arial,sans-serif;background:#0a0f1a;color:#e5e7eb;line-height:1.6}
+.hero{background:linear-gradient(135deg,#0f2237,#1a3a5c,#0a2040);padding:32px 20px;text-align:center;border-bottom:3px solid #b47728}
+.hero h1{color:#fff;font-size:26px;margin-bottom:8px}
+.hero p{color:#94a3b8;font-size:13px}
+.stats{display:flex;justify-content:center;gap:20px;margin:16px 0;flex-wrap:wrap}
+.stat{text-align:center}.stat .n{font-size:26px;font-weight:900;color:#f0c060}.stat .l{font-size:10px;color:#64748b;text-transform:uppercase}
+.hero-actions{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:16px}
+.btn{padding:10px 22px;border-radius:10px;border:none;font-weight:800;cursor:pointer;font-size:13px;font-family:inherit;transition:.15s}
+.btn:hover{transform:translateY(-1px)}
+.btn-primary{background:linear-gradient(135deg,#b47728,#996521);color:#fff;box-shadow:0 4px 12px rgba(180,119,40,.3)}
+.btn-secondary{background:rgba(255,255,255,.12);color:#fff;border:1px solid rgba(255,255,255,.2)}
+.toc{position:sticky;top:0;background:#0f2237;padding:10px 16px;display:flex;gap:4px;overflow-x:auto;z-index:50;border-bottom:1px solid #263041;box-shadow:0 2px 12px rgba(0,0,0,.5)}
+.toc a{padding:5px 10px;border-radius:6px;color:rgba(255,255,255,.6);text-decoration:none;font-size:11px;font-weight:700;white-space:nowrap}
+.toc a:hover{background:rgba(255,255,255,.1);color:#fff}
+.container{max-width:1100px;margin:0 auto;padding:24px 16px}
+.phase{margin-bottom:32px;scroll-margin-top:60px}
+.phase-h{display:flex;align-items:center;gap:12px;padding:14px 18px;background:#111827;border-radius:12px;border-right:4px solid #b47728;margin-bottom:12px}
+.phase-num{width:40px;height:40px;border-radius:10px;background:linear-gradient(135deg,#b47728,#996521);color:#fff;font-weight:900;font-size:18px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.phase-t{flex:1}.phase-title{font-size:16px;font-weight:900;color:#fff}.phase-desc{font-size:11px;color:#94a3b8;margin-top:2px}
+.phase-cnt{font-size:11px;color:#64748b;background:#1a2332;padding:2px 8px;border-radius:20px;font-weight:700}
+.card{background:#111827;border:1px solid #263041;border-radius:10px;margin-bottom:12px;overflow:hidden}
+.card:hover{border-color:rgba(180,119,40,.4)}
+.card-h{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;background:#1a2332;border-bottom:1px solid #263041;gap:8px;flex-wrap:wrap}
+.path{font-family:'Courier New',monospace;font-size:11.5px;font-weight:700;color:#f0c060;word-break:break-all}
+.lang{font-size:9px;font-weight:900;padding:2px 6px;border-radius:4px;text-transform:uppercase;margin-right:6px}
+.lang-css{background:#0e4429;color:#7ce38b}.lang-tsx{background:#1e3a8a;color:#93c5fd}.lang-ts{background:#1e40af;color:#60a5fa}.lang-json{background:#78350f;color:#fbbf24}
+.copy-btn{padding:4px 12px;border-radius:6px;border:1px solid #263041;background:#111827;color:#e5e7eb;font-size:10px;font-weight:800;cursor:pointer;font-family:inherit;white-space:nowrap}
+.copy-btn:hover{background:#b47728;color:#fff;border-color:#b47728}
+.copy-btn.copied{background:#10b981;color:#fff;border-color:#10b981}
+.code{background:#0a0f1a;padding:14px 16px;overflow-x:auto;font-family:'Courier New',Consolas,monospace;font-size:12px;line-height:1.55;color:#cbd5e1;white-space:pre;direction:ltr;text-align:left;max-height:500px;overflow-y:auto}
+.toast{position:fixed;top:16px;left:50%;transform:translateX(-50%) translateY(-100px);background:#10b981;color:#fff;padding:10px 22px;border-radius:10px;font-weight:800;font-size:12px;z-index:9999;transition:transform .3s cubic-bezier(.34,1.56,.64,1);box-shadow:0 8px 24px rgba(0,0,0,.5)}
+.toast.show{transform:translateX(-50%) translateY(0)}
+.toast.error{background:#ef4444}
+@media(max-width:700px){.hero{padding:24px 12px}.hero h1{font-size:20px}.code{font-size:10.5px;padding:10px}}
+</style>
+</head>
+<body>
+<div id="toast" class="toast">تم النسخ</div>
+<header class="hero">
+<h1>🏗️ GEM Master Package — 79 ملف</h1>
+<p>الحزمة الكاملة: ويب (54) + موبايل (25) — كل الثغرات الـ47 + تحسينات Procore/Material/Apple</p>
+<div class="stats">
+<div class="stat"><div class="n" id="s-files">79</div><div class="l">ملف</div></div>
+<div class="stat"><div class="n">17</div><div class="l">مرحلة</div></div>
+<div class="stat"><div class="n">47</div><div class="l">ثغرة</div></div>
+<div class="stat"><div class="n">100%</div><div class="l">تغطية</div></div>
+</div>
+<div class="hero-actions">
+<button class="btn btn-primary" onclick="copyAll()">📋 نسخ كل الملفات</button>
+<button class="btn btn-secondary" onclick="document.getElementById('guide').scrollIntoView({behavior:'smooth'})">📖 دليل التطبيق</button>
+</div>
+</header>
+<nav class="toc" id="toc"></nav>
+<main class="container"><div id="content"></div>
+<div id="guide" style="background:#111827;border:2px solid #b47728;border-radius:12px;padding:20px;margin-top:24px">
+<h2 style="color:#f0c060;font-size:18px;margin-bottom:12px">📖 دليل التطبيق</h2>
+<h3 style="color:#e5e7eb;font-size:14px;margin:12px 0 6px">1. تثبيت الويب</h3>
+<pre style="background:#0a0f1a;padding:12px;border-radius:8px;overflow-x:auto;font-size:11px;color:#cbd5e1;direction:ltr;text-align:left;white-space:pre">npm install motion zustand @tanstack/react-query @tanstack/react-query-devtools fuse.js react-i18next i18next i18next-browser-languagedetector @use-gesture/react react-virtuoso qrcode.react html-to-image firebase firebase-functions firebase-admin resend
+npm install -D vitest @testing-library/react @testing-library/jest-dom jsdom</pre>
+<h3 style="color:#e5e7eb;font-size:14px;margin:12px 0 6px">2. تثبيت الموبايل (Expo)</h3>
+<pre style="background:#0a0f1a;padding:12px;border-radius:8px;overflow-x:auto;font-size:11px;color:#cbd5e1;direction:ltr;text-align:left;white-space:pre">cd gem-mobile
+npm install
+npx expo start</pre>
+<h3 style="color:#e5e7eb;font-size:14px;margin:12px 0 6px">3. ترتيب التطبيق</h3>
+<p style="font-size:12px;color:#94a3b8">ابدأ بالمرحلة 1 (أساسي) → 2 (تنقل) → 3 (نماذج) → 4 (جداول) → ... → 15 (موبايل db) → 16 (موبايل components) → 17 (موبايل screens).</p>
+</div>
+</main>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<!-- PHASE 1: FOUNDATION -->
+<!-- ═══════════════════════════════════════════════════════════ -->
+<script type="text/plain" data-path="src/styles/tokens.css" data-phase="1">
+:root{--gem-navy:#0f2237;--gem-navy-light:#1a3a5c;--gem-gold:#b47728;--gem-gold-light:#f0c060;--gem-gold-dark:#996521;--color-success:#059669;--color-success-bg:#d1fae5;--color-success-text:#065f46;--color-danger:#dc2626;--color-danger-bg:#fee2e2;--color-danger-text:#991b1b;--color-warning:#d97706;--color-warning-bg:#fef3c7;--color-warning-text:#92400e;--color-info:#2563eb;--color-info-bg:#dbeafe;--color-info-text:#1e40af;--color-purple:#7c3aed;--color-purple-bg:#f3e8ff;--color-purple-text:#6b21a8;--bg-base:#f0f4f8;--bg-surface:#fff;--bg-elevated:#fff;--bg-muted:#f8fafc;--bg-hover:rgba(15,34,55,.04);--bg-active:rgba(180,119,40,.08);--text-primary:#1e293b;--text-secondary:#475569;--text-tertiary:#94a3b8;--text-inverse:#fff;--border-subtle:#e2e8f0;--border-default:#cbd5e1;--border-strong:#94a3b8;--font-family:'Segoe UI',Tahoma,'Cairo',Arial,sans-serif;--fs-xs:.75rem;--fs-sm:.875rem;--fs-md:1rem;--fs-lg:1.125rem;--fs-xl:1.25rem;--fs-2xl:1.5rem;--fs-3xl:1.875rem;--lh-tight:1.25;--lh-normal:1.6;--fw-bold:700;--fw-black:900;--radius-sm:6px;--radius-md:10px;--radius-lg:14px;--radius-xl:20px;--radius-full:9999px;--shadow-xs:0 1px 2px rgba(15,34,55,.04);--shadow-sm:0 1px 4px rgba(15,34,55,.08);--shadow-md:0 4px 12px rgba(15,34,55,.1);--shadow-lg:0 8px 24px rgba(15,34,55,.12);--shadow-xl:0 16px 48px rgba(15,34,55,.16);--shadow-focus:0 0 0 3px rgba(180,119,40,.25);--ease-out:cubic-bezier(.16,1,.3,1);--ease-spring:cubic-bezier(.34,1.56,.64,1);--dur-fast:150ms;--dur-normal:250ms;--z-dropdown:1000;--z-modal:1050;--z-toast:1060}
+[data-theme="dark"]{--bg-base:#0a1425;--bg-surface:#13243d;--bg-elevated:#1a3052;--bg-muted:#0f1f38;--bg-hover:rgba(255,255,255,.05);--bg-active:rgba(180,119,40,.18);--text-primary:#f1f5f9;--text-secondary:#cbd5e1;--text-tertiary:#64748b;--border-subtle:#2a3f5f;--border-default:#3a5478;--border-strong:#5a7a9f;--color-success-bg:rgba(5,150,105,.18);--color-success-text:#34d399;--color-danger-bg:rgba(220,38,38,.18);--color-danger-text:#f87171;--color-warning-bg:rgba(217,119,6,.18);--color-warning-text:#fbbf24;--color-info-bg:rgba(37,99,235,.18);--color-info-text:#60a5fa;--color-purple-bg:rgba(124,58,237,.18);--color-purple-text:#a78bfa;--gem-gold:#d4a04a;--shadow-xs:0 1px 2px rgba(0,0,0,.3);--shadow-sm:0 1px 4px rgba(0,0,0,.4);--shadow-md:0 4px 12px rgba(0,0,0,.5);--shadow-lg:0 8px 24px rgba(0,0,0,.6);--shadow-xl:0 16px 48px rgba(0,0,0,.7)}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{font-size:15px;scroll-behavior:smooth;-webkit-font-smoothing:antialiased}
+body{font-family:var(--font-family);background:var(--bg-base);color:var(--text-primary);line-height:var(--lh-normal);transition:background-color var(--dur-normal) ease,color var(--dur-normal) ease;min-height:100vh}
+h1{font-size:var(--fs-3xl);font-weight:var(--fw-black);line-height:var(--lh-tight)}
+h2{font-size:var(--fs-2xl);font-weight:var(--fw-black);line-height:var(--lh-tight)}
+h3{font-size:var(--fs-xl);font-weight:var(--fw-bold);line-height:var(--lh-tight)}
+p{font-size:var(--fs-sm);color:var(--text-secondary)}
+:focus-visible{outline:none;box-shadow:var(--shadow-focus);border-radius:var(--radius-sm)}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:var(--border-default);border-radius:var(--radius-full);border:2px solid transparent;background-clip:padding-box}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+</script>
+
+<script type="text/plain" data-path="src/contexts/ThemeContext.tsx" data-phase="1">
+import React,{createContext,useContext,useEffect,useState,useCallback} from 'react';
+type Theme='light'|'dark'|'system';type ResolvedTheme='light'|'dark';
+interface ThemeContextValue{theme:Theme;resolvedTheme:ResolvedTheme;setTheme:(t:Theme)=>void;toggleTheme:()=>void}
+const ThemeContext=createContext<ThemeContextValue|undefined>(undefined);
+const STORAGE_KEY='gem-theme';
+function getSystemTheme():ResolvedTheme{if(typeof window==='undefined')return 'light';return window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'}
+export const ThemeProvider:React.FC<{children:React.ReactNode}>=({children})=>{
+const [theme,setThemeState]=useState<Theme>(()=>{if(typeof window==='undefined')return 'system';return (localStorage.getItem(STORAGE_KEY) as Theme)||'system'});
+const [resolvedTheme,setResolvedTheme]=useState<ResolvedTheme>(()=>theme==='system'?getSystemTheme():theme);
+useEffect(()=>{const resolved:ResolvedTheme=theme==='system'?getSystemTheme():theme;setResolvedTheme(resolved);document.documentElement.setAttribute('data-theme',resolved);localStorage.setItem(STORAGE_KEY,theme)},[theme]);
+useEffect(()=>{if(theme!=='system')return;const mq=window.matchMedia('(prefers-color-scheme: dark)');const handler=(e:MediaQueryListEvent)=>{const next:ResolvedTheme=e.matches?'dark':'light';setResolvedTheme(next);document.documentElement.setAttribute('data-theme',next)};mq.addEventListener('change',handler);return()=>mq.removeEventListener('change',handler)},[theme]);
+const setTheme=useCallback((t:Theme)=>setThemeState(t),[]);
+const toggleTheme=useCallback(()=>{setThemeState(prev=>{const current=prev==='system'?getSystemTheme():prev;return current==='dark'?'light':'dark'})},[]);
+return <ThemeContext.Provider value={{theme,resolvedTheme,setTheme,toggleTheme}}>{children}</ThemeContext.Provider>;
+};
+export function useTheme():ThemeContextValue{const ctx=useContext(ThemeContext);if(!ctx)throw new Error('useTheme must be used within <ThemeProvider>');return ctx}
+export const ThemeToggle:React.FC<{className?:string}>=({className=''})=>{const {resolvedTheme,toggleTheme}=useTheme();return <button type="button" onClick={toggleTheme} aria-label={resolvedTheme==='dark'?'التبديل للوضع الفاتح':'التبديل للوضع الداكن'} className={className} style={{width:36,height:36,borderRadius:'var(--radius-md)',display:'inline-flex',alignItems:'center',justifyContent:'center',background:'var(--bg-hover)',border:'1px solid var(--border-subtle)',color:'var(--text-primary)',cursor:'pointer',transition:'all var(--dur-fast) var(--ease-out)'}}>{resolvedTheme==='dark'?'☀️':'🌙'}</button>};
+</script>
+
+<script type="text/plain" data-path="src/components/ui/Button.tsx" data-phase="1">
+import React,{forwardRef,useState,useCallback,useRef} from 'react';
+import {motion,HTMLMotionProps} from 'motion/react';
+type Variant='primary'|'secondary'|'ghost'|'danger'|'success'|'outline';type Size='xs'|'sm'|'md'|'lg';
+interface ButtonProps extends Omit<HTMLMotionProps<'button'>,'ref'|'children'>{variant?:Variant;size?:Size;loading?:boolean;icon?:React.ReactNode;iconPosition?:'start'|'end';fullWidth?:boolean;tooltip?:string;children?:React.ReactNode}
+const V:Record<Variant,React.CSSProperties>={primary:{background:'linear-gradient(135deg,var(--gem-gold),var(--gem-gold-dark))',color:'#fff',border:'1px solid var(--gem-gold-dark)',boxShadow:'var(--shadow-sm)'},secondary:{background:'var(--bg-surface)',color:'var(--text-primary)',border:'1px solid var(--border-default)',boxShadow:'var(--shadow-xs)'},ghost:{background:'transparent',color:'var(--text-secondary)',border:'1px solid transparent'},danger:{background:'linear-gradient(135deg,#ef4444,var(--color-danger))',color:'#fff',border:'1px solid var(--color-danger)',boxShadow:'var(--shadow-sm)'},success:{background:'linear-gradient(135deg,#10b981,var(--color-success))',color:'#fff',border:'1px solid var(--color-success)',boxShadow:'var(--shadow-sm)'},outline:{background:'transparent',color:'var(--gem-gold)',border:'1.5px solid var(--gem-gold)'}};
+const S:Record<Size,{h:number;p:string;fs:string;g:string}>={xs:{h:26,p:'0 8px',fs:'var(--fs-xs)',g:'4px'},sm:{h:32,p:'0 12px',fs:'var(--fs-xs)',g:'6px'},md:{h:38,p:'0 16px',fs:'var(--fs-sm)',g:'8px'},lg:{h:46,p:'0 22px',fs:'var(--fs-md)',g:'10px'}};
+interface R{id:number;x:number;y:number;size:number}
+export const Button=forwardRef<HTMLButtonElement,ButtonProps>(({variant='primary',size='md',loading=false,icon,iconPosition='start',fullWidth=false,tooltip,disabled,children,onClick,style,...rest},ref)=>{
+const [ripples,setRipples]=useState<R[]>([]);const btnRef=useRef<HTMLButtonElement|null>(null);const rId=useRef(0);
+const setRefs=useCallback((n:HTMLButtonElement|null)=>{btnRef.current=n;if(typeof ref==='function')ref(n);else if(ref)(ref as React.MutableRefObject<HTMLButtonElement|null>).current=n},[ref]);
+const handleClick=useCallback((e:React.MouseEvent<HTMLButtonElement>)=>{if(disabled||loading)return;const b=btnRef.current;if(b){const rect=b.getBoundingClientRect();const s=Math.max(rect.width,rect.height);const x=e.clientX-rect.left-s/2;const y=e.clientY-rect.top-s/2;const id=rId.current++;setRipples(p=>[...p,{id,x,y,size:s}]);window.setTimeout(()=>setRipples(p=>p.filter(r=>r.id!==id)),600)}onClick?.(e)},[disabled,loading,onClick]);
+const isDisabled=disabled||loading;const ss=S[size];const isIconOnly=!children&&!!icon;
+return <motion.button ref={setRefs} type="button" onClick={handleClick} disabled={isDisabled} title={tooltip} aria-busy={loading||undefined} aria-disabled={isDisabled||undefined} whileHover={isDisabled?undefined:{y:-1}} whileTap={isDisabled?undefined:{scale:.97}} transition={{type:'spring',stiffness:400,damping:25}} style={{position:'relative',overflow:'hidden',display:'inline-flex',alignItems:'center',justifyContent:'center',gap:ss.g,height:ss.h,padding:isIconOnly?0:ss.p,width:isIconOnly?ss.h:fullWidth?'100%':undefined,fontSize:ss.fs,fontWeight:'var(--fw-bold)',fontFamily:'inherit',borderRadius:'var(--radius-md)',cursor:isDisabled?'not-allowed':'pointer',opacity:isDisabled?.55:1,transition:'opacity var(--dur-fast) ease,background-color var(--dur-fast) ease',userSelect:'none',whiteSpace:'nowrap',...V[variant],...style}} {...rest}>
+{ripples.map(r=><span key={r.id} aria-hidden style={{position:'absolute',left:r.x,top:r.y,width:r.size,height:r.size,borderRadius:'50%',background:'rgba(255,255,255,.45)',pointerEvents:'none',animation:'gem-ripple 600ms var(--ease-out) forwards'}}/>)}
+{loading&&<span aria-hidden style={{width:14,height:14,borderRadius:'50%',border:'2px solid currentColor',borderTopColor:'transparent',animation:'gem-spin 700ms linear infinite',flexShrink:0}}/>}
+{!loading&&icon&&iconPosition==='start'&&<span style={{display:'inline-flex',flexShrink:0}} aria-hidden>{icon}</span>}
+{children}
+{!loading&&icon&&iconPosition==='end'&&<span style={{display:'inline-flex',flexShrink:0}} aria-hidden>{icon}</span>}
+</motion.button>;
+});
+Button.displayName='Button';
+export const ButtonStyles=()=><style>{`@keyframes gem-ripple{to{transform:scale(2.5);opacity:0}}@keyframes gem-spin{to{transform:rotate(360deg)}}`}</style>;
+export default Button;
+</script>
+
+<script type="text/plain" data-path="src/components/ui/Toast.tsx" data-phase="1">
+import React,{createContext,useContext,useCallback,useState} from 'react';
+import {AnimatePresence,motion} from 'motion/react';
+type ToastType='success'|'error'|'warning'|'info';type ToastPosition='top-left'|'top-center'|'top-right'|'bottom-left'|'bottom-center'|'bottom-right';
+interface ToastOptions{type?:ToastType;title?:string;message:string;duration?:number;action?:{label:string;onClick:()=>void};position?:ToastPosition}
+interface ToastItem extends Required<Pick<ToastOptions,'message'|'type'>>{id:string;title?:string;duration:number;action?:ToastOptions['action'];position:ToastPosition}
+interface ToastContextValue{toast:(opts:ToastOptions)=>string;success:(m:string,t?:string)=>string;error:(m:string,t?:string)=>string;warning:(m:string,t?:string)=>string;info:(m:string,t?:string)=>string;dismiss:(id:string)=>void;clear:()=>void}
+const ToastContext=createContext<ToastContextValue|undefined>(undefined);
+const M:Record<ToastType,{i:string;c:string;b:string;br:string}>={success:{i:'✓',c:'var(--color-success-text)',b:'var(--color-success-bg)',br:'var(--color-success)'},error:{i:'✕',c:'var(--color-danger-text)',b:'var(--color-danger-bg)',br:'var(--color-danger)'},warning:{i:'⚠',c:'var(--color-warning-text)',b:'var(--color-warning-bg)',br:'var(--color-warning)'},info:{i:'ℹ',c:'var(--color-info-text)',b:'var(--color-info-bg)',br:'var(--color-info)'}};
+const P:Record<ToastPosition,React.CSSProperties>={'top-left':{top:16,left:16,alignItems:'flex-start'},'top-center':{top:16,left:'50%',transform:'translateX(-50%)',alignItems:'center'},'top-right':{top:16,right:16,alignItems:'flex-end'},'bottom-left':{bottom:16,left:16,alignItems:'flex-start'},'bottom-center':{bottom:16,left:'50%',transform:'translateX(-50%)',alignItems:'center'},'bottom-right':{bottom:16,right:16,alignItems:'flex-end'}};
+export const ToastProvider:React.FC<{children:React.ReactNode;defaultPosition?:ToastPosition}>=({children,defaultPosition='top-center'})=>{
+const [toasts,setToasts]=useState<ToastItem[]>([]);
+const dismiss=useCallback((id:string)=>setToasts(p=>p.filter(t=>t.id!==id)),[]);
+const push=useCallback((opts:ToastOptions)=>{const id='t_'+Date.now()+'_'+Math.random().toString(36).slice(2,8);const item:ToastItem={id,type:opts.type??'info',title:opts.title,message:opts.message,duration:opts.duration??4000,action:opts.action,position:opts.position??defaultPosition};setToasts(p=>[...p,item]);if(item.duration>0)window.setTimeout(()=>dismiss(id),item.duration);return id},[defaultPosition,dismiss]);
+const api:ToastContextValue={toast:push,success:(m,t)=>push({type:'success',message:m,title:t}),error:(m,t)=>push({type:'error',message:m,title:t}),warning:(m,t)=>push({type:'warning',message:m,title:t}),info:(m,t)=>push({type:'info',message:m,title:t}),dismiss,clear:()=>setToasts([])};
+const grouped=toasts.reduce<Record<string,ToastItem[]>>((a,t)=>{(a[t.position]||=[]).push(t);return a},{});
+return <ToastContext.Provider value={api}>{children}<div aria-live="polite" style={{position:'fixed',inset:0,pointerEvents:'none',zIndex:1060}}>{(Object.keys(grouped) as ToastPosition[]).map(pos=><div key={pos} style={{position:'absolute',display:'flex',flexDirection:'column',gap:10,pointerEvents:'none',maxWidth:'min(420px,calc(100vw - 32px))',...P[pos]}}><AnimatePresence>{grouped[pos].map(t=><TV key={t.id} toast={t} onDismiss={dismiss}/>)}</AnimatePresence></div>)}</div></ToastContext.Provider>;
+};
+const TV:React.FC<{toast:ToastItem;onDismiss:(id:string)=>void}>=({toast,onDismiss})=>{const m=M[toast.type];return <motion.div layout initial={{opacity:0,y:-12,scale:.96}} animate={{opacity:1,y:0,scale:1}} exit={{opacity:0,x:40,scale:.95}} transition={{type:'spring',stiffness:380,damping:30}} role="status" style={{pointerEvents:'auto',display:'flex',alignItems:'flex-start',gap:12,minWidth:280,background:'var(--bg-elevated)',border:'1px solid '+m.br,borderRight:'4px solid '+m.br,borderRadius:'var(--radius-lg)',padding:'12px 14px',boxShadow:'var(--shadow-lg)'}}><div aria-hidden style={{flexShrink:0,width:26,height:26,borderRadius:'50%',display:'flex',alignItems:'center',justifyContent:'center',background:m.b,color:m.c,fontWeight:900,fontSize:14}}>{m.i}</div><div style={{flex:1,minWidth:0}}>{toast.title&&<div style={{fontWeight:800,fontSize:'var(--fs-sm)',color:'var(--text-primary)',marginBottom:2}}>{toast.title}</div>}<div style={{fontSize:'var(--fs-xs)',color:'var(--text-secondary)',lineHeight:1.5,wordBreak:'break-word'}}>{toast.message}</div>{toast.action&&<button type="button" onClick={()=>{toast.action!.onClick();onDismiss(toast.id)}} style={{marginTop:8,padding:'4px 10px',borderRadius:'var(--radius-sm)',border:'1px solid '+m.br,background:'transparent',color:m.c,fontSize:'var(--fs-xs)',fontWeight:700,cursor:'pointer'}}>{toast.action.label}</button>}</div><button type="button" onClick={()=>onDismiss(toast.id)} aria-label="إغلاق" style={{flexShrink:0,width:22,height:22,border:'none',background:'transparent',color:'var(--text-tertiary)',cursor:'pointer',fontSize:16,lineHeight:1,borderRadius:'var(--radius-sm)'}}>×</button></motion.div>};
+export function useToast():ToastContextValue{const ctx=useContext(ToastContext);if(!ctx)throw new Error('useToast must be used within <ToastProvider>');return ctx}
+</script>
+
+<!-- PHASE 2: NAVIGATION -->
+<script type="text/plain" data-path="src/components/layout/Sidebar.tsx" data-phase="2">
+import React,{useState} from 'react';
+import {motion} from 'motion/react';
+export interface NavItem{id:string;label:string;icon:string;badge?:number;children?:NavItem[]}
+interface Props{items:NavItem[];activeId:string;onNavigate:(id:string)=>void;collapsed?:boolean;onToggleCollapse?:()=>void}
+export const Sidebar:React.FC<Props>=({items,activeId,onNavigate,collapsed=false,onToggleCollapse})=>{
+const [expanded,setExpanded]=useState<Set<string>>(new Set());
+const toggleExpand=(id:string)=>{setExpanded(p=>{const n=new Set(p);n.has(id)?n.delete(id):n.add(id);return n})};
+return <aside aria-label="التنقل" style={{width:collapsed?68:260,height:'100vh',background:'var(--gem-navy)',color:'#fff',display:'flex',flexDirection:'column',transition:'width var(--dur-normal) var(--ease-out)',flexShrink:0,overflowX:'hidden'}}>
+<div style={{padding:'18px 20px',borderBottom:'1px solid rgba(255,255,255,.1)',display:'flex',alignItems:'center',gap:10}}><span style={{fontSize:22}}>🏗️</span>{!collapsed&&<div><div style={{fontWeight:900,color:'var(--gem-gold-light)',fontSize:'var(--fs-sm)'}}>GEM</div><div style={{fontSize:10,color:'rgba(255,255,255,.6)'}}>Construction Pro</div></div>}</div>
+<nav style={{flex:1,overflowY:'auto',padding:'12px 0'}}>{items.map(i=><NN key={i.id} item={i} activeId={activeId} expanded={expanded} collapsed={collapsed} onNavigate={onNavigate} onToggleExpand={toggleExpand}/>)}</nav>
+{onToggleCollapse&&<button type="button" onClick={onToggleCollapse} aria-label={collapsed?'توسيع':'طي'} style={{padding:14,background:'rgba(255,255,255,.05)',border:'none',borderTop:'1px solid rgba(255,255,255,.1)',color:'rgba(255,255,255,.7)',cursor:'pointer',fontSize:14}}>{collapsed?'»':'«'}</button>}
+</aside>;
+};
+const NN:React.FC<{item:NavItem;activeId:string;expanded:Set<string>;collapsed:boolean;onNavigate:(id:string)=>void;onToggleExpand:(id:string)=>void}>=({item,activeId,expanded,collapsed,onNavigate,onToggleExpand})=>{const isActive=activeId===item.id;const isExp=expanded.has(item.id);const hasCh=!!item.children?.length;return <div><button type="button" onClick={()=>{if(hasCh&&!collapsed)onToggleExpand(item.id);else onNavigate(item.id)}} title={collapsed?item.label:undefined} aria-current={isActive?'page':undefined} aria-expanded={hasCh?isExp:undefined} style={{position:'relative',width:'100%',display:'flex',alignItems:'center',gap:10,padding:collapsed?'12px 0':'10px 20px',justifyContent:collapsed?'center':'flex-start',background:isActive?'rgba(180,119,40,.18)':'transparent',border:'none',color:isActive?'var(--gem-gold-light)':'rgba(255,255,255,.7)',cursor:'pointer',fontSize:'var(--fs-sm)',fontWeight:isActive?800:600,transition:'all var(--dur-fast) ease',textAlign:'start'}}>{isActive&&<span style={{position:'absolute',right:0,top:6,bottom:6,width:3,borderRadius:2,background:'var(--gem-gold)'}}/>}<span style={{fontSize:16,flexShrink:0}} aria-hidden>{item.icon}</span>{!collapsed&&<span style={{flex:1}}>{item.label}</span>}{!collapsed&&item.badge!==undefined&&item.badge>0&&<span style={{background:'var(--color-danger)',color:'#fff',fontSize:10,fontWeight:900,padding:'1px 6px',borderRadius:'var(--radius-full)',minWidth:18,textAlign:'center'}}>{item.badge}</span>}{!collapsed&&hasCh&&<span style={{fontSize:10,transition:'transform var(--dur-fast) ease',transform:isExp?'rotate(90deg)':'rotate(0)'}}>▶</span>}</button>
+{hasCh&&!collapsed&&<motion.div initial={false} animate={{height:isExp?'auto':0,opacity:isExp?1:0}} transition={{duration:.2}} style={{overflow:'hidden'}}>{item.children!.map(c=><button key={c.id} type="button" onClick={()=>onNavigate(c.id)} aria-current={activeId===c.id?'page':undefined} style={{width:'100%',display:'flex',alignItems:'center',gap:8,padding:'8px 20px 8px 44px',background:'transparent',border:'none',textAlign:'start',color:activeId===c.id?'var(--gem-gold-light)':'rgba(255,255,255,.55)',fontSize:'var(--fs-xs)',fontWeight:600,cursor:'pointer'}}>{c.icon} {c.label}</button>)}</motion.div>}
+</div>};
+</script>
+
+<script type="text/plain" data-path="src/components/layout/Breadcrumbs.tsx" data-phase="2">
+import React from 'react';
+export interface Crumb{label:string;onClick?:()=>void}
+export const Breadcrumbs:React.FC<{items:Crumb[]}>=({items})=>(
+<nav aria-label="مسار التنقل" style={{display:'flex',alignItems:'center',gap:6,fontSize:'var(--fs-xs)',color:'var(--text-tertiary)',marginBottom:16,flexWrap:'wrap'}}>
+{items.map((c,i)=><span key={i} style={{display:'inline-flex',alignItems:'center',gap:6}}>{i>0&&<span aria-hidden>‹</span>}{c.onClick&&i<items.length-1?<button type="button" onClick={c.onClick} style={{background:'none',border:'none',color:'var(--gem-gold)',cursor:'pointer',fontSize:'inherit',fontWeight:600,padding:0}}>{c.label}</button>:<span style={{color:i===items.length-1?'var(--text-primary)':'inherit',fontWeight:i===items.length-1?800:600}}>{c.label}</span>}</span>)}
+</nav>
+);
+</script>
+
+<script type="text/plain" data-path="src/components/layout/UserProfile.tsx" data-phase="2">
+import React,{useState,useRef,useEffect} from 'react';
+export interface UserInfo{name:string;email:string;role:string;avatarUrl?:string}
+export const UserProfile:React.FC<{user:UserInfo;onLogout:()=>void;onSettings:()=>void}>=({user,onLogout,onSettings})=>{
+const [open,setOpen]=useState(false);const ref=useRef<HTMLDivElement>(null);
+useEffect(()=>{if(!open)return;const h=(e:MouseEvent)=>{if(ref.current&&!ref.current.contains(e.target as Node))setOpen(false)};document.addEventListener('mousedown',h);return()=>document.removeEventListener('mousedown',h)},[open]);
+const initials=user.name.split(' ').map(n=>n[0]).slice(0,2).join('').toUpperCase();
+return <div ref={ref} style={{position:'relative'}}>
+<button type="button" onClick={()=>setOpen(o=>!o)} aria-haspopup="menu" aria-expanded={open} style={{display:'flex',alignItems:'center',gap:8,background:'transparent',border:'none',cursor:'pointer',padding:4,borderRadius:'var(--radius-md)'}}>
+<div style={{width:34,height:34,borderRadius:'50%',background:'linear-gradient(135deg,var(--gem-gold),var(--gem-gold-dark))',color:'#fff',display:'flex',alignItems:'center',justifyContent:'center',fontSize:12,fontWeight:900}}>{initials}</div>
+<div style={{textAlign:'start',lineHeight:1.2}}><div style={{fontSize:'var(--fs-xs)',fontWeight:800,color:'var(--text-primary)'}}>{user.name}</div><div style={{fontSize:10,color:'var(--text-tertiary)'}}>{user.role}</div></div>
+</button>
+{open&&<div role="menu" style={{position:'absolute',top:'calc(100% + 6px)',left:0,minWidth:200,background:'var(--bg-elevated)',border:'1px solid var(--border-subtle)',borderRadius:'var(--radius-md)',boxShadow:'var(--shadow-lg)',padding:6,zIndex:1000}}>
+<div style={{padding:'8px 12px',borderBottom:'1px solid var(--border-subtle)',marginBottom:4}}><div style={{fontSize:'var(--fs-xs)',fontWeight:800}}>{user.name}</div><div style={{fontSize:10,color:'var(--text-tertiary)'}}>{user.email}</div></div>
+<MI onClick={()=>{onSettings();setOpen(false)}}>⚙️ الإعدادات</MI>
+<MI onClick={onLogout} danger>🚪 تسجيل خروج</MI>
+</div>}
+</div>;
+};
+const MI:React.FC<{onClick:()=>void;danger?:boolean;children:React.ReactNode}>=({onClick,danger,children})=>(<button type="button" role="menuitem" onClick={onClick} style={{display:'block',width:'100%',textAlign:'start',padding:'8px 12px',background:'transparent',border:'none',borderRadius:'var(--radius-sm)',fontSize:'var(--fs-xs)',fontWeight:600,cursor:'pointer',color:danger?'var(--color-danger)':'var(--text-primary)'}}>{children}</button>);
+</script>
+
+<script type="text/plain" data-path="src/components/layout/PageTransition.tsx" data-phase="2">
+import React from 'react';
+import {motion,AnimatePresence} from 'motion/react';
+export const PageTransition:React.FC<{viewKey:string;children:React.ReactNode}>=({viewKey,children})=>(
+<AnimatePresence mode="wait"><motion.div key={viewKey} initial={{opacity:0,y:8}} animate={{opacity:1,y:0}} exit={{opacity:0,y:-8}} transition={{duration:.2,ease:'easeOut'}} style={{width:'100%'}}>{children}</motion.div></AnimatePresence>
+);
+</script>
+
+<script type="text/plain" data-path="src/hooks/useKeyboardShortcuts.ts" data-phase="2">
+import {useEffect,useRef} from 'react';
+export interface Shortcut{key:string;mod?:boolean;shift?:boolean;alt?:boolean;handler:(e:KeyboardEvent)=>void;description?:string;preventDefault?:boolean;allowInInput?:boolean}
+export function useKeyboardShortcuts(shortcuts:Shortcut[],deps:unknown[]=[]){
+const ref=useRef(shortcuts);ref.current=shortcuts;
+useEffect(()=>{const handler=(e:KeyboardEvent)=>{const t=e.target as HTMLElement|null;const typing=!!t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'||t.tagName==='SELECT'||t.isContentEditable);for(const sc of ref.current){if(typing&&!sc.allowInInput)continue;const key=e.key.toLowerCase();const hasMod=e.ctrlKey||e.metaKey;const modMatch=!!sc.mod===hasMod;const shiftMatch=!!sc.shift===e.shiftKey;const altMatch=!!sc.alt===e.altKey;const keyMatch=key===sc.key.toLowerCase();if(modMatch&&shiftMatch&&altMatch&&keyMatch){if(sc.preventDefault!==false)e.preventDefault();sc.handler(e);return}}};window.addEventListener('keydown',handler);return()=>window.removeEventListener('keydown',handler)},deps);
+}
+</script>
+
+<script type="text/plain" data-path="src/components/ui/ShortcutsHelpModal.tsx" data-phase="2">
+import React from 'react';
+const S=[{k:['⌘','K'],l:'بحث شامل'},{k:['⌘','N'],l:'إنشاء ملاحظة'},{k:['⌘','S'],l:'حفظ'},{k:['⌘','Z'],l:'تراجع'},{k:['⌘','⇧','Z'],l:'إعادة'},{k:['Escape'],l:'إغلاق'},{k:['⌘','⇧','D'],l:'الوضع الداكن'},{k:['?'],l:'هذه القائمة'}];
+export const ShortcutsHelpModal:React.FC<{open:boolean;onClose:()=>void}>=({open,onClose})=>{
+if(!open)return null;
+return <div role="dialog" aria-modal="true" onClick={e=>{if(e.target===e.currentTarget)onClose()}} style={{position:'fixed',inset:0,zIndex:1300,background:'rgba(0,0,0,.55)',backdropFilter:'blur(4px)',display:'flex',alignItems:'center',justifyContent:'center',padding:16}}>
+<div style={{width:'100%',maxWidth:480,background:'var(--bg-elevated)',borderRadius:'var(--radius-xl)',padding:24}}>
+<h3 style={{fontSize:'var(--fs-lg)',fontWeight:900,marginBottom:20}}>⌨️ اختصارات لوحة المفاتيح</h3>
+<div style={{display:'flex',flexDirection:'column',gap:8}}>{S.map((s,i)=><div key={i} style={{display:'flex',justifyContent:'space-between',alignItems:'center',padding:'8px 12px',background:'var(--bg-muted)',borderRadius:'var(--radius-md)'}}><span style={{fontSize:'var(--fs-sm)'}}>{s.l}</span><span style={{display:'flex',gap:4}}>{s.k.map(k=><kbd key={k} style={{padding:'2px 8px',background:'var(--bg-surface)',border:'1px solid var(--border-default)',borderBottomWidth:2,borderRadius:4,fontSize:11,fontWeight:800,fontFamily:'monospace'}}>{k}</kbd>)}</span></div>)}</div>
+</div></div>;
+};
+</script>
+
+<!-- PHASE 3: FORMS -->
+<script type="text/plain" data-path="src/components/forms/ObservationWizard.tsx" data-phase="3">
+import React,{useState,useCallback,useEffect} from 'react';
+import {motion,AnimatePresence} from 'motion/react';
+import {Button} from '../ui/Button';
+export interface ObservationDraft{specialty:string;title:string;description:string;location:string;photos:File[];priority:'low'|'medium'|'high'|'critical';dueDate:string}
+const STEPS=[{id:1,l:'التخصص',ic:'🎯'},{id:2,l:'الوصف',ic:'📝'},{id:3,l:'الصور',ic:'📷'},{id:4,l:'المراجعة',ic:'✅'}];
+const SPEC=['معماري','إنشائي','كهرباء','ميكانيكا','سباكة','تكييف','أعمال مدنية'];
+const DK='gem:obs-draft';const empty:ObservationDraft={specialty:'',title:'',description:'',location:'',photos:[],priority:'medium',dueDate:''};
+interface Props{open:boolean;onClose:()=>void;onSubmit:(d:ObservationDraft)=>Promise<void>;initial?:Partial<ObservationDraft>}
+export const ObservationWizard:React.FC<Props>=({open,onClose,onSubmit,initial})=>{
+const [step,setStep]=useState(1);const [draft,setDraft]=useState<ObservationDraft>(()=>{if(typeof window==='undefined')return{...empty,...initial};const s=localStorage.getItem(DK);return s?{...empty,...initial,...JSON.parse(s)}:{...empty,...initial}});
+const [errors,setErrors]=useState<Record<string,string>>({});const [submitting,setSubmitting]=useState(false);
+useEffect(()=>{const id=window.setTimeout(()=>{try{const{photos,...s}=draft;localStorage.setItem(DK,JSON.stringify(s))}catch{}},1500);return()=>window.clearTimeout(id)},[draft]);
+const update=useCallback(<K extends keyof ObservationDraft>(k:K,v:ObservationDraft[K])=>{setDraft(p=>({...p,[k]:v}));setErrors(p=>{const n={...p};delete n[k as string];return n})},[]);
+const validate=useCallback((n:number):boolean=>{const e:Record<string,string>={};if(n===1&&!draft.specialty)e.specialty='اختر التخصص';if(n===2){if(draft.title.trim().length<5)e.title='العنوان لا يقل عن 5 أحرف';if(draft.description.trim().length<10)e.description='الوصف لا يقل عن 10 أحرف';if(!draft.location.trim())e.location='الموقع مطلوب'}setErrors(e);return Object.keys(e).length===0},[draft]);
+const next=useCallback(()=>{if(!validate(step))return;setStep(s=>Math.min(s+1,STEPS.length))},[step,validate]);
+const prev=useCallback(()=>setStep(s=>Math.max(s-1,1)),[]);
+const submit=useCallback(async()=>{for(let i=1;i<=2;i++){if(!validate(i)){setStep(i);return}}setSubmitting(true);try{await onSubmit(draft);localStorage.removeItem(DK);setDraft(empty);setStep(1);onClose()}finally{setSubmitting(false)}},[draft,onSubmit,onClose,validate]);
+if(!open)return null;
+return <div role="dialog" aria-modal="true" style={{position:'fixed',inset:0,zIndex:1050,display:'flex',alignItems:'center',justifyContent:'center',padding:16,background:'rgba(15,34,55,.55)',backdropFilter:'blur(4px)'}} onClick={e=>{if(e.target===e.currentTarget)onClose()}}>
+<motion.div initial={{opacity:0,scale:.96,y:16}} animate={{opacity:1,scale:1,y:0}} exit={{opacity:0,scale:.96}} transition={{type:'spring',stiffness:320,damping:30}} style={{width:'100%',maxWidth:640,maxHeight:'92vh',background:'var(--bg-elevated)',borderRadius:'var(--radius-xl)',boxShadow:'var(--shadow-xl)',display:'flex',flexDirection:'column',overflow:'hidden'}}>
+<div style={{padding:'20px 24px',borderBottom:'1px solid var(--border-subtle)'}}>
+<div style={{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:16}}><h3 style={{margin:0}}>ملاحظة جديدة</h3><button type="button" onClick={onClose} aria-label="إغلاق" style={{border:'none',background:'transparent',fontSize:22,color:'var(--text-tertiary)',cursor:'pointer',lineHeight:1}}>×</button></div>
+<ol style={{display:'flex',listStyle:'none',padding:0,margin:0,gap:8}}>{STEPS.map(s=>{const a=step===s.id;const d=step>s.id;return <li key={s.id} style={{flex:1,display:'flex',alignItems:'center',gap:6}}><div style={{width:28,height:28,borderRadius:'50%',display:'flex',alignItems:'center',justifyContent:'center',fontSize:13,fontWeight:900,background:a?'var(--gem-gold)':d?'var(--color-success)':'var(--bg-muted)',color:a||d?'#fff':'var(--text-tertiary)',border:'2px solid '+(a?'var(--gem-gold-dark)':d?'var(--color-success)':'var(--border-subtle)')}}>{d?'✓':s.id}</div><span style={{fontSize:'var(--fs-xs)',fontWeight:700,color:a?'var(--text-primary)':'var(--text-tertiary)'}}>{s.l}</span></li>})}</ol>
+</div>
+<div style={{flex:1,overflowY:'auto',padding:'20px 24px'}}><AnimatePresence mode="wait"><motion.div key={step} initial={{opacity:0,x:20}} animate={{opacity:1,x:0}} exit={{opacity:0,x:-20}}>
+{step===1&&<F l="التخصص" e={errors.specialty} req><div style={{display:'grid',gridTemplateColumns:'repeat(2,1fr)',gap:8}}>{SPEC.map(sp=><label key={sp} style={{display:'flex',alignItems:'center',gap:8,padding:'10px 12px',borderRadius:'var(--radius-md)',border:'1.5px solid '+(draft.specialty===sp?'var(--gem-gold)':'var(--border-subtle)'),background:draft.specialty===sp?'var(--bg-active)':'var(--bg-surface)',cursor:'pointer',fontSize:'var(--fs-sm)',fontWeight:600}}><input type="radio" name="sp" checked={draft.specialty===sp} onChange={()=>update('specialty',sp)} style={{accentColor:'var(--gem-gold)'}}/>{sp}</label>)}</div></F>}
+{step===2&&<><F l="العنوان" e={errors.title} req hint={draft.title.length+'/80'}><input type="text" maxLength={80} value={draft.title} onChange={e=>update('title',e.target.value)} placeholder="تشقق في الجدار..." style={IN}/></F><F l="الوصف" e={errors.description} req hint={draft.description.length+'/500'}><textarea rows={4} maxLength={500} value={draft.description} onChange={e=>update('description',e.target.value)} placeholder="اشرح المشكلة..." style={{...IN,resize:'vertical',minHeight:100}}/></F><div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:12}}><F l="الموقع" e={errors.location} req><input type="text" value={draft.location} onChange={e=>update('location',e.target.value)} placeholder="الدور الثالث" style={IN}/></F><F l="الأولوية"><select value={draft.priority} onChange={e=>update('priority',e.target.value as any)} style={IN}><option value="low">منخفضة</option><option value="medium">متوسطة</option><option value="high">عالية</option><option value="critical">حرجة</option></select></F></div></>}
+{step===3&&<F l="الصور (اختياري)"><PU files={draft.photos} onChange={p=>update('photos',p)}/></F>}
+{step===4&&<div style={{display:'flex',flexDirection:'column',gap:12}}><SR l="التخصص" v={draft.specialty}/><SR l="العنوان" v={draft.title}/><SR l="الوصف" v={draft.description}/><SR l="الموقع" v={draft.location}/><SR l="الأولوية" v={draft.priority}/><SR l="الصور" v={draft.photos.length+' صورة'}/></div>}
+</motion.div></AnimatePresence></div>
+<div style={{padding:'16px 24px',borderTop:'1px solid var(--border-subtle)',display:'flex',justifyContent:'space-between',gap:12,background:'var(--bg-muted)'}}>
+<Button variant="ghost" onClick={step===1?onClose:prev} disabled={submitting}>{step===1?'إلغاء':'السابق'}</Button>
+{step<STEPS.length?<Button variant="primary" onClick={next}>التالي →</Button>:<Button variant="primary" onClick={submit} loading={submitting}>حفظ</Button>}
+</div>
+</motion.div></div>;
+};
+const IN:React.CSSProperties={width:'100%',padding:'10px 12px',borderRadius:'var(--radius-md)',border:'1.5px solid var(--border-subtle)',background:'var(--bg-surface)',color:'var(--text-primary)',fontSize:'var(--fs-sm)',fontFamily:'inherit',outline:'none'};
+const F:React.FC<{l:string;e?:string;hint?:string;req?:boolean;children:React.ReactNode}>=({l,e,hint,req,children})=>(<div style={{marginBottom:16}}><label style={{display:'flex',justifyContent:'space-between',fontSize:'var(--fs-xs)',fontWeight:700,color:e?'var(--color-danger)':'var(--text-secondary)',marginBottom:6}}><span>{l}{req&&<span style={{color:'var(--color-danger)'}}> *</span>}</span>{hint&&<span style={{color:'var(--text-tertiary)',fontWeight:400}}>{hint}</span>}</label>{children}{e&&<div style={{marginTop:4,fontSize:11,color:'var(--color-danger)',fontWeight:600}}>⚠ {e}</div>}</div>);
+const SR:React.FC<{l:string;v:string}>=({l,v})=>(<div style={{display:'flex',justifyContent:'space-between',gap:12,padding:'10px 14px',background:'var(--bg-muted)',borderRadius:'var(--radius-md)',fontSize:'var(--fs-sm)'}}><span style={{color:'var(--text-tertiary)',fontWeight:600}}>{l}</span><span style={{fontWeight:700,textAlign:'left',wordBreak:'break-word'}}>{v||'—'}</span></div>);
+const PU:React.FC<{files:File[];onChange:(f:File[])=>void}>=({files,onChange})=>{const [drag,setDrag]=useState(false);const add=useCallback((l:FileList|null)=>{if(!l)return;const acc=Array.from(l).filter(f=>f.type.startsWith('image/')).slice(0,10-files.length);onChange([...files,...acc])},[files,onChange]);return <div><div onDragOver={e=>{e.preventDefault();setDrag(true)}} onDragLeave={()=>setDrag(false)} onDrop={e=>{e.preventDefault();setDrag(false);add(e.dataTransfer.files)}} onClick={()=>document.getElementById('gem-pi')?.click()} style={{padding:24,borderRadius:'var(--radius-lg)',border:'2px dashed '+(drag?'var(--gem-gold)':'var(--border-default)'),background:drag?'var(--bg-active)':'var(--bg-muted)',textAlign:'center',cursor:'pointer'}}><div style={{fontSize:32,marginBottom:6}}>📷</div><div style={{fontSize:'var(--fs-sm)',fontWeight:700}}>اسحب الصور أو اضغط</div><div style={{fontSize:'var(--fs-xs)',color:'var(--text-tertiary)',marginTop:4}}>حتى 10 صور</div><input id="gem-pi" type="file" accept="image/*" capture="environment" multiple style={{display:'none'}} onChange={e=>add(e.target.files)}/></div>{files.length>0&&<div style={{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(80px,1fr))',gap:8,marginTop:12}}>{files.map((f,i)=><div key={i} style={{position:'relative',aspectRatio:'1',borderRadius:'var(--radius-md)',overflow:'hidden',border:'1px solid var(--border-subtle)'}}><img src={URL.createObjectURL(f)} style={{width:'100%',height:'100%',objectFit:'cover'}}/><button type="button" onClick={e=>{e.stopPropagation();onChange(files.filter((_,x)=>x!==i))}} style={{position:'absolute',top:4,right:4,width:20,height:20,borderRadius:'50%',border:'none',background:'rgba(0,0,0,.65)',color:'#fff',cursor:'pointer',fontSize:12}}>×</button></div>)}</div>}</div>};
+</script>
+
+<script type="text/plain" data-path="src/hooks/useForm.ts" data-phase="3">
+import {useState,useCallback} from 'react';
+type Validator<T>=(value:T[keyof T],all:T)=>string|null;
+export function useForm<T extends Record<string,unknown>>(initial:T,validators:Partial<Record<keyof T,Validator<T>>>={}){
+const [values,setValues]=useState<T>(initial);const [errors,setErrors]=useState<Partial<Record<keyof T,string>>>({});const [touched,setTouched]=useState<Partial<Record<keyof T,boolean>>>({});
+const setValue=useCallback(<K extends keyof T>(k:K,v:T[K])=>{setValues(p=>({...p,[k]:v}));const val=validators[k];if(val){const err=val(v,{...values,[k]:v});setErrors(p=>({...p,[k]:err??undefined}))}},[validators,values]);
+const setFieldTouched=useCallback(<K extends keyof T>(k:K)=>{setTouched(p=>({...p,[k]:true}))},[]);
+const validateAll=useCallback(():boolean=>{const n:Partial<Record<keyof T,string>>={};for(const k of Object.keys(validators) as Array<keyof T>){const e=validators[k]?.(values[k],values);if(e)n[k]=e}setErrors(n);return Object.keys(n).length===0},[validators,values]);
+const reset=useCallback(()=>{setValues(initial);setErrors({});setTouched({})},[initial]);
+return {values,errors,touched,setValue,setFieldTouched,validateAll,reset};
+}
+</script>
+
+<script type="text/plain" data-path="src/components/ui/TagInput.tsx" data-phase="3">
+import React,{useState,useRef,KeyboardEvent} from 'react';
+import {motion,AnimatePresence} from 'motion/react';
+interface Props{value:string[];onChange:(t:string[])=>void;suggestions?:string[];max?:number;placeholder?:string;label?:string}
+export const TagInput:React.FC<Props>=({value,onChange,suggestions=[],max=10,placeholder='أضف وسماً واضغط Enter',label})=>{
+const [input,setInput]=useState('');const [show,setShow]=useState(false);const ref=useRef<HTMLInputElement>(null);
+const fs=suggestions.filter(s=>!value.includes(s)&&s.toLowerCase().includes(input.toLowerCase())).slice(0,6);
+const add=(t:string)=>{const c=t.trim().replace(/^#/,'').replace(/\s+/g,'-');if(!c||value.includes(c)||value.length>=max)return;onChange([...value,c]);setInput('');setShow(false)};
+const rem=(t:string)=>onChange(value.filter(x=>x!==t));
+const kd=(e:KeyboardEvent<HTMLInputElement>)=>{if(e.key==='Enter'||e.key===','){e.preventDefault();add(input)}else if(e.key==='Backspace'&&!input&&value.length)rem(value[value.length-1])};
+return <div>{label&&<label style={{display:'block',fontSize:'var(--fs-xs)',fontWeight:700,color:'var(--text-secondary)',marginBottom:6}}>{label}</label>}
+<div onClick={()=>ref.current?.focus()} style={{display:'flex',flexWrap:'wrap',gap:6,alignItems:'center',minHeight:40,padding:'6px 10px',borderRadius:'var(--radius-md)',border:'1.5px solid var(--border-subtle)',background:'var(--bg-surface)',cursor:'text'}}>
+<AnimatePresence mode="popLayout">{value.map(tag=><motion.span key={tag} layout initial={{opacity:0,scale:.8}} animate={{opacity:1,scale:1}} exit={{opacity:0,scale:.8}} transition={{type:'spring',stiffness:500,damping:30}} style={{display:'inline-flex',alignItems:'center',gap:4,padding:'3px 8px',borderRadius:'var(--radius-full)',background:'var(--bg-active)',color:'var(--gem-gold-dark)',fontSize:'var(--fs-xs)',fontWeight:700}}>#{tag}<button type="button" onClick={e=>{e.stopPropagation();rem(tag)}} aria-label={'حذف '+tag} style={{border:'none',background:'transparent',color:'inherit',cursor:'pointer',padding:0,fontSize:12,lineHeight:1}}>×</button></motion.span>)}</AnimatePresence>
+<div style={{position:'relative',flex:1,minWidth:120}}>
+<input ref={ref} type="text" value={input} onChange={e=>{setInput(e.target.value);setShow(true)}} onKeyDown={kd} onFocus={()=>setShow(true)} onBlur={()=>setTimeout(()=>setShow(false),150)} placeholder={value.length>=max?'وصلت للحد ('+max+')':placeholder} disabled={value.length>=max} style={{width:'100%',border:'none',outline:'none',background:'transparent',color:'var(--text-primary)',fontSize:'var(--fs-sm)',padding:'2px 0',fontFamily:'inherit'}}/>
+{show&&fs.length>0&&<div style={{position:'absolute',top:'100%',insetInlineStart:0,marginTop:4,minWidth:180,maxHeight:200,overflowY:'auto',background:'var(--bg-elevated)',border:'1px solid var(--border-subtle)',borderRadius:'var(--radius-md)',boxShadow:'var(--shadow-lg)',zIndex:1000}}>{fs.map(s=><button key={s} type="button" onMouseDown={e=>e.preventDefault()} onClick={()=>add(s)} style={{display:'block',width:'100%',textAlign:'start',padding:'8px 12px',background:'transparent',border:'none',cursor:'pointer',fontSize:'var(--fs-xs)',color:'var(--text-primary)'}}>#{s}</button>)}</div>}
+</div></div>
+<div style={{fontSize:10,color:'var(--text-tertiary)',marginTop:4}}>{value.length}/{max} وسوم</div></div>;
+};
+</script>
+
+<script type="text/plain" data-path="src/components/ui/CharacterCounter.tsx" data-phase="3">
+import React from 'react';
+export const CharacterCounter:React.FC<{value:string;max:number}>=({value,max})=>{const r=value.length/max;const c=r>.9?'var(--color-danger)':r>.75?'var(--color-warning)':'var(--text-tertiary)';return <span style={{fontSize:11,fontWeight:600,color:c}}>{value.length}/{max}</span>};
+</script>
+
+<script type="text/plain" data-path="src/hooks/useDraft.ts" data-phase="3">
+import {useEffect,useCallback,useRef} from 'react';
+export function useDraft<T>(key:string,value:T,options:{delay?:number}={}){
+const{delay=1000}=options;const loaded=useRef(false);
+const load=useCallback(():T|null=>{try{const r=localStorage.getItem('gem:draft:'+key);return r?JSON.parse(r):null}catch{return null}},[key]);
+useEffect(()=>{if(!loaded.current){loaded.current=true;return}const id=setTimeout(()=>{try{localStorage.setItem('gem:draft:'+key,JSON.stringify(value))}catch{}},delay);return()=>clearTimeout(id)},[key,value,delay]);
+const clear=useCallback(()=>{localStorage.removeItem('gem:draft:'+key)},[key]);
+return {load,clear};
+}
+</script>
+
+<!-- PHASE 4: DATA DISPLAY -->
+<script type="text/plain" data-path="src/components/ui/DataTable.tsx" data-phase="4">
+import React,{useMemo,useState,useCallback} from 'react';
+export interface Column<T>{key:string;header:string;accessor:(r:T)=>string|number|Date;render?:(r:T)=>React.ReactNode;sortable?:boolean;width?:number|string;align?:'start'|'center'|'end'}
+interface Props<T>{data:T[];columns:Column<T>[];rowKey:(r:T)=>string;pageSize?:number;selectable?:boolean;selected?:Set<string>;onSelectionChange?:(s:Set<string>)=>void;onRowClick?:(r:T)=>void;emptyMessage?:string;actions?:(r:T)=>React.ReactNode}
+type SortDir='asc'|'desc';
+export function DataTable<T>({data,columns,rowKey,pageSize=20,selectable,selected,onSelectionChange,onRowClick,emptyMessage='لا توجد بيانات',actions}:Props<T>){
+const [sortKey,setSortKey]=useState<string|null>(null);const [sortDir,setSortDir]=useState<SortDir>('asc');const [page,setPage]=useState(1);const [hov,setHov]=useState<string|null>(null);
+const sorted=useMemo(()=>{if(!sortKey)return data;const c=columns.find(x=>x.key===sortKey);if(!c)return data;return [...data].sort((a,b)=>{const va=c.accessor(a),vb=c.accessor(b);let cmp=0;if(va instanceof Date&&vb instanceof Date)cmp=va.getTime()-vb.getTime();else if(typeof va==='number'&&typeof vb==='number')cmp=va-vb;else cmp=String(va).localeCompare(String(vb),'ar');return sortDir==='asc'?cmp:-cmp})},[data,sortKey,sortDir,columns]);
+const total=Math.max(1,Math.ceil(sorted.length/pageSize));const cur=Math.min(page,total);const paged=sorted.slice((cur-1)*pageSize,cur*pageSize);
+const handleSort=useCallback((k:string)=>{setSortKey(p=>{if(p===k){setSortDir(d=>d==='asc'?'desc':'asc');return p}setSortDir('asc');return k})},[]);
+const allSel=selectable&&paged.length>0&&paged.every(r=>selected?.has(rowKey(r)));const someSel=selectable&&paged.some(r=>selected?.has(rowKey(r)));
+const toggleAll=useCallback(()=>{if(!onSelectionChange)return;const n=new Set(selected);if(allSel)paged.forEach(r=>n.delete(rowKey(r)));else paged.forEach(r=>n.add(rowKey(r)));onSelectionChange(n)},[allSel,paged,selected,onSelectionChange,rowKey]);
+const toggleOne=useCallback((id:string)=>{if(!onSelectionChange||!selected)return;const n=new Set(selected);if(n.has(id))n.delete(id);else n.add(id);onSelectionChange(n)},[selected,onSelectionChange]);
+return <div style={{background:'var(--bg-surface)',border:'1px solid var(--border-subtle)',borderRadius:'var(--radius-lg)',overflow:'hidden',boxShadow:'var(--shadow-sm)'}}>
+<div style={{overflowX:'auto'}}><table style={{width:'100%',borderCollapse:'collapse',fontSize:'var(--fs-sm)'}}>
+<thead><tr style={{background:'var(--bg-muted)',borderBottom:'1px solid var(--border-subtle)'}}>
+{selectable&&<th style={{width:40,padding:'10px 12px'}}><input type="checkbox" checked={!!allSel} ref={el=>{if(el)el.indeterminate=!allSel&&!!someSel}} onChange={toggleAll} aria-label="تحديد الكل" style={{accentColor:'var(--gem-gold)'}}/></th>}
+{columns.map(c=><th key={c.key} onClick={c.sortable?()=>handleSort(c.key):undefined} style={{padding:'10px 14px',textAlign:c.align??'start',fontWeight:700,fontSize:'var(--fs-xs)',color:'var(--text-secondary)',cursor:c.sortable?'pointer':'default',userSelect:'none',width:c.width,whiteSpace:'nowrap'}}><span style={{display:'inline-flex',alignItems:'center',gap:4}}>{c.header}{c.sortable&&<span style={{fontSize:10,color:sortKey===c.key?'var(--gem-gold)':'var(--text-tertiary)'}}>{sortKey===c.key?(sortDir==='asc'?'▲':'▼'):'↕'}</span>}</span></th>)}
+{actions&&<th style={{padding:'10px 14px',width:1,textAlign:'end'}}>إجراءات</th>}
+</tr></thead>
+<tbody>{paged.length===0?<tr><td colSpan={columns.length+(selectable?1:0)+(actions?1:0)} style={{padding:40,textAlign:'center',color:'var(--text-tertiary)'}}><div style={{fontSize:40,marginBottom:8}}>📭</div><div>{emptyMessage}</div></td></tr>:paged.map(r=>{const id=rowKey(r);const isS=selected?.has(id)??false;const isH=hov===id;return <tr key={id} onMouseEnter={()=>setHov(id)} onMouseLeave={()=>setHov(null)} onClick={onRowClick?()=>onRowClick(r):undefined} style={{borderBottom:'1px solid var(--border-subtle)',background:isS?'var(--bg-active)':isH?'var(--bg-hover)':'transparent',cursor:onRowClick?'pointer':'default'}}>
+{selectable&&<td style={{padding:'10px 12px'}} onClick={e=>e.stopPropagation()}><input type="checkbox" checked={isS} onChange={()=>toggleOne(id)} aria-label={'تحديد '+id} style={{accentColor:'var(--gem-gold)'}}/></td>}
+{columns.map(c=><td key={c.key} style={{padding:'10px 14px',textAlign:c.align??'start',color:'var(--text-primary)'}}>{c.render?c.render(r):String(c.accessor(r))}</td>)}
+{actions&&<td style={{padding:'10px 14px',textAlign:'end'}} onClick={e=>e.stopPropagation()}><div style={{display:'inline-flex',gap:4,opacity:isH?1:.35,transition:'opacity var(--dur-fast) ease'}}>{actions(r)}</div></td>}
+</tr>})}</tbody>
+</table></div>
+{sorted.length>pageSize&&<div style={{display:'flex',alignItems:'center',justifyContent:'space-between',padding:'10px 14px',borderTop:'1px solid var(--border-subtle)',background:'var(--bg-muted)',fontSize:'var(--fs-xs)',color:'var(--text-secondary)'}}>
+<span>{((cur-1)*pageSize)+1}–{Math.min(cur*pageSize,sorted.length)} من {sorted.length}</span>
+<div style={{display:'flex',gap:4}}><PB disabled={cur===1} onClick={()=>setPage(1)}>«</PB><PB disabled={cur===1} onClick={()=>setPage(p=>Math.max(1,p-1))}>‹</PB><span style={{padding:'4px 10px',fontWeight:700}}>{cur} / {total}</span><PB disabled={cur===total} onClick={()=>setPage(p=>Math.min(total,p+1))}>›</PB><PB disabled={cur===total} onClick={()=>setPage(total)}>»</PB></div>
+</div>}
+</div>;
+}
+const PB:React.FC<{disabled?:boolean;onClick:()=>void;children:React.ReactNode}>=({disabled,onClick,children})=>(<button type="button" disabled={disabled} onClick={onClick} style={{minWidth:28,height:28,padding:'0 8px',borderRadius:'var(--radius-sm)',border:'1px solid var(--border-subtle)',background:'var(--bg-surface)',color:'var(--text-primary)',cursor:disabled?'not-allowed':'pointer',opacity:disabled?.4:1,fontSize:12,fontWeight:700}}>{children}</button>);
+</script>
+
+<script type="text/plain" data-path="src/components/ui/VirtualTable.tsx" data-phase="4">
+import React from 'react';
+import {TableVirtuoso} from 'react-virtuoso';
+interface Col<T>{key:string;header:string;render:(r:T,i:number)=>React.ReactNode;width?:number|string}
+interface Props<T>{data:T[];columns:Col<T>[];rowKey:(r:T)=>string;onRowClick?:(r:T)=>void;height?:number}
+export function VirtualTable<T>({data,columns,rowKey,onRowClick,height=600}:Props<T>){
+return <div style={{border:'1px solid var(--border-subtle)',borderRadius:'var(--radius-lg)',overflow:'hidden',background:'var(--bg-surface)'}}>
+<TableVirtuoso style={{height}} data={data} fixedHeaderContent={()=><tr style={{background:'var(--bg-muted)',borderBottom:'1px solid var(--border-subtle)'}}>{columns.map(c=><th key={c.key} style={{padding:'10px 14px',textAlign:'start',fontSize:'var(--fs-xs)',fontWeight:700,color:'var(--text-secondary)',width:c.width}}>{c.header}</th>)}</tr>}
+itemContent={(i,r)=>(<>{columns.map(c=><td key={c.key} onClick={()=>onRowClick?.(r)} style={{padding:'10px 14px',borderBottom:'1px solid var(--border-subtle)',fontSize:'var(--fs-sm)',color:'var(--text-primary)',cursor:onRowClick?'pointer':'default'}}>{c.render(r,i)}</td>)}</>)}
+components={{Table:p=><table {...p} style={{width:'100%',borderCollapse:'collapse'}}/>,TableRow:p=><tr {...p} onMouseEnter={e=>e.currentTarget.style.background='var(--bg-hover)'} onMouseLeave={e=>e.currentTarget.style.background='transparent'}/>}}
+key={rowKey as any}
+/></div>;
+}
+</script>
+
+<script type="text/plain" data-path="src/components/ui/Skeleton.tsx" data-phase="4">
+import React from 'react';
+interface Props{width?:number|string;height?:number|string;variant?:'text'|'circle'|'rect';count?:number}
+export const Skeleton:React.FC<Props>=({width='100%',height=16,variant='rect',count=1})=>(<>{Array.from({length:count}).map((_,i)=><div key={i} aria-hidden style={{width,height,borderRadius:variant==='circle'?'50%':'var(--radius-sm)',background:'linear-gradient(90deg,var(--bg-muted) 25%,var(--border-subtle) 50%,var(--bg-muted) 75%)',backgroundSize:'200% 100%',animation:'gem-shimmer 1.4s ease-in-out infinite',marginBottom:count>1?8:0}}/>)}<style>{'@keyframes gem-shimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}'}</style></>);
+export const TableSkeleton:React.FC<{rows?:number;cols?:number}>=({rows=5,cols=4})=>(<div style={{display:'flex',flexDirection:'column',gap:8}}>{Array.from({length:rows}).map((_,r)=><div key={r} style={{display:'grid',gridTemplateColumns:'repeat('+cols+',1fr)',gap:12}}>{Array.from({length:cols}).map((__,c)=><Skeleton key={c} height={32}/>)}</div>)}</div>);
+</script>
+
+<script type="text/plain" data-path="src/components/ui/EmptyState.tsx" data-phase="4">
+import React from 'react';
+import {Button} from './Button';
+interface Props{icon?:string;title:string;description?:string;action?:{label:string;onClick:()=>void;icon?:React.ReactNode}}
+export const EmptyState:React.FC<Props>=({icon='📭',title,description,action})=>(<div style={{display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',padding:48,textAlign:'center'}}><div style={{fontSize:56,marginBottom:12,opacity:.8}} aria-hidden>{icon}</div><h3 style={{fontSize:'var(--fs-lg)',fontWeight:800,marginBottom:6}}>{title}</h3>{description&&<p style={{fontSize:'var(--fs-sm)',color:'var(--text-tertiary)',maxWidth:360,marginBottom:20}}>{description}</p>}{action&&<Button variant="primary" size="md" icon={action.icon} onClick={action.onClick}>{action.label}</Button>}</div>);
+</script>
+
+<!-- PHASE 5: STATE & SEARCH -->
+<script type="text/plain" data-path="src/lib/search.ts" data-phase="5">
+export function levenshtein(a:string,b:string):number{const m=a.length,n=b.length;if(m===0)return n;if(n===0)return m;const dp:number[]=Array.from({length:n+1},(_,j)=>j);for(let i=1;i<=m;i++){let prev=dp[0];dp[0]=i;for(let j=1;j<=n;j++){const tmp=dp[j];dp[j]=a[i-1]===b[j-1]?prev:1+Math.min(prev,dp[j],dp[j-1]);prev=tmp}}return dp[n]}
+export function normalizeArabic(t:string):string{return t.toLowerCase().replace(/[\u064B-\u065F\u0670]/g,'').replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/ؤ/g,'و').replace(/ئ/g,'ي').replace(/\s+/g,' ').trim()}
+export interface SearchResult<T=unknown>{item:T;score:number}
+export function fuzzySearch<T>(query:string,items:Array<{id:string;text:string;data:T}>,threshold=.4):SearchResult<T>[]{
+const q=normalizeArabic(query);if(!q)return items.map(it=>({item:it.data,score:1}));
+const res:SearchResult<T>[]=[];
+for(const it of items){const hay=normalizeArabic(it.text);if(hay.includes(q)){res.push({item:it.data,score:1});continue}const words=hay.split(' ');const qWords=q.split(' ');let total=0,matched=0;for(const qw of qWords){let best=0;for(const w of words){const d=levenshtein(qw,w);const maxL=Math.max(qw.length,w.length);const sim=maxL===0?1:1-d/maxL;if(sim>best)best=sim}if(best>=threshold){total+=best;matched++}}if(matched===qWords.length)res.push({item:it.data,score:total/qWords.length})}
+return res.sort((a,b)=>b.score-a.score);
+}
+</script>
+
+<script type="text/plain" data-path="src/stores/useObservationsStore.ts" data-phase="5">
+import {create} from 'zustand';
+import {devtools} from 'zustand/middleware';
+export interface Observation{id:string;specialty:string;title:string;description:string;location:string;photos:string[];priority:'low'|'medium'|'high'|'critical';status:'open'|'inProgress'|'closed';tags:string[];dueDate?:string;createdAt:number;updatedAt:number;assignee?:string}
+interface State{observations:Observation[];filters:{specialty:string;status:string;priority:string;search:string};sortField:keyof Observation|null;sortDir:'asc'|'desc';selectedIds:Set<string>;setObservations:(l:Observation[])=>void;addObservation:(o:Observation)=>void;updateObservation:(id:string,p:Partial<Observation>)=>void;deleteObservation:(id:string)=>void;bulkUpdateStatus:(ids:string[],s:Observation['status'])=>void;setFilter:<K extends keyof State['filters']>(k:K,v:string)=>void;resetFilters:()=>void;setSort:(f:keyof Observation,d:'asc'|'desc')=>void;toggleSelected:(id:string)=>void;selectAll:(ids:string[])=>void;clearSelection:()=>void;filteredObservations:()=>Observation[]}
+const df={specialty:'',status:'',priority:'',search:''};
+export const useObservationsStore=create<State>()(devtools((set,get)=>({
+observations:[],filters:df,sortField:null,sortDir:'asc',selectedIds:new Set(),
+setObservations:l=>set({observations:l}),
+addObservation:o=>set(s=>({observations:[o,...s.observations]})),
+updateObservation:(id,p)=>set(s=>({observations:s.observations.map(o=>o.id===id?{...o,...p,updatedAt:Date.now()}:o)})),
+deleteObservation:id=>set(s=>({observations:s.observations.filter(o=>o.id!==id),selectedIds:new Set([...s.selectedIds].filter(x=>x!==id))})),
+bulkUpdateStatus:(ids,st)=>set(s=>({observations:s.observations.map(o=>ids.includes(o.id)?{...o,status:st,updatedAt:Date.now()}:o)})),
+setFilter:(k,v)=>set(s=>({filters:{...s.filters,[k]:v}})),
+resetFilters:()=>set({filters:df}),
+setSort:(f,d)=>set({sortField:f,sortDir:d}),
+toggleSelected:id=>set(s=>{const n=new Set(s.selectedIds);n.has(id)?n.delete(id):n.add(id);return{selectedIds:n}}),
+selectAll:ids=>set({selectedIds:new Set(ids)}),
+clearSelection:()=>set({selectedIds:new Set()}),
+filteredObservations:()=>{const{observations,filters,sortField,sortDir}=get();let out=observations.filter(o=>{if(filters.specialty&&o.specialty!==filters.specialty)return false;if(filters.status&&o.status!==filters.status)return false;if(filters.priority&&o.priority!==filters.priority)return false;if(filters.search){const q=filters.search.toLowerCase();const h=(o.title+' '+o.description+' '+o.location+' '+o.tags.join(' ')).toLowerCase();if(!h.includes(q))return false}return true});if(sortField){out=[...out].sort((a,b)=>{const va=a[sortField],vb=b[sortField];const c=typeof va==='number'&&typeof vb==='number'?va-vb:String(va??'').localeCompare(String(vb??''),'ar');return sortDir==='asc'?c:-c})}return out}
+}),{name:'observations-store'}));
+</script>
+
+<script type="text/plain" data-path="src/stores/useUIStore.ts" data-phase="5">
+import {create} from 'zustand';
+import {persist} from 'zustand/middleware';
+interface State{sidebarCollapsed:boolean;activeView:string;searchOpen:boolean;shortcutsHelpOpen:boolean;toggleSidebar:()=>void;setActiveView:(v:string)=>void;setSearchOpen:(v:boolean)=>void;setShortcutsHelpOpen:(v:boolean)=>void}
+export const useUIStore=create<State>()(persist(set=>({sidebarCollapsed:false,activeView:'dashboard',searchOpen:false,shortcutsHelpOpen:false,toggleSidebar:()=>set(s=>({sidebarCollapsed:!s.sidebarCollapsed})),setActiveView:v=>set({activeView:v}),setSearchOpen:v=>set({searchOpen:v}),setShortcutsHelpOpen:v=>set({shortcutsHelpOpen:v})}),{name:'ui-store',partialize:s=>({sidebarCollapsed:s.sidebarCollapsed})}));
+</script>
+
+<script type="text/plain" data-path="src/stores/useAuthStore.ts" data-phase="5">
+import {create} from 'zustand';
+import {persist} from 'zustand/middleware';
+export interface UserInfo{id:string;name:string;email:string;role:string;avatarUrl?:string}
+interface State{user:UserInfo|null;isAuthenticated:boolean;setUser:(u:UserInfo|null)=>void;logout:()=>void}
+export const useAuthStore=create<State>()(persist(set=>({user:null,isAuthenticated:false,setUser:u=>set({user:u,isAuthenticated:!!u}),logout:()=>set({user:null,isAuthenticated:false})}),{name:'auth-store'}));
+</script>
+
+<script type="text/plain" data-path="src/hooks/useObservations.ts" data-phase="5">
+import {useQuery,useMutation,useQueryClient} from '@tanstack/react-query';
+import {db} from '../lib/firebase';
+import {collection,getDocs,addDoc,updateDoc,deleteDoc,doc,query,orderBy} from 'firebase/firestore';
+import {Observation,useObservationsStore} from '../stores/useObservationsStore';
+import {useToast} from '../components/ui/Toast';
+const C='observations';
+export function useObservationsQuery(pid:string){return useQuery({queryKey:['observations',pid],queryFn:async()=>{const q=query(collection(db,C),orderBy('createdAt','desc'));const snap=await getDocs(q);const data=snap.docs.map(d=>({id:d.id,...d.data()} as Observation));useObservationsStore.getState().setObservations(data);return data},enabled:!!pid})}
+export function useCreateObservation(){const qc=useQueryClient();const toast=useToast();return useMutation({mutationFn:async(obs:Omit<Observation,'id'|'createdAt'|'updatedAt'>)=>{const ref=await addDoc(collection(db,C),{...obs,createdAt:Date.now(),updatedAt:Date.now()});return ref.id},onSuccess:()=>{qc.invalidateQueries({queryKey:['observations']});toast.success('تم إنشاء الملاحظة')},onError:()=>toast.error('فشل الإنشاء')})}
+export function useUpdateObservation(){const qc=useQueryClient();const toast=useToast();return useMutation({mutationFn:async({id,patch}:{id:string;patch:Partial<Observation>})=>{await updateDoc(doc(db,C,id),{...patch,updatedAt:Date.now()})},onSuccess:()=>qc.invalidateQueries({queryKey:['observations']}),onError:()=>toast.error('فشل التحديث')})}
+export function useDeleteObservation(){const qc=useQueryClient();const toast=useToast();return useMutation({mutationFn:async(id:string)=>{await deleteDoc(doc(db,C,id))},onSuccess:()=>{qc.invalidateQueries({queryKey:['observations']});toast.success('تم الحذف')},onError:()=>toast.error('فشل الحذف')})}
+</script>
+
+<script type="text/plain" data-path="src/hooks/usePinned.ts" data-phase="5">
+import {useEffect,useState,useCallback} from 'react';
+const K='gem:pinned';
+export function usePinned(){const [pinned,setPinned]=useState<Set<string>>(()=>{try{const r=localStorage.getItem(K);return new Set<string>(r?JSON.parse(r):[])}catch{return new Set()}});useEffect(()=>{localStorage.setItem(K,JSON.stringify([...pinned]))},[pinned]);const toggle=useCallback((id:string)=>setPinned(p=>{const n=new Set(p);n.has(id)?n.delete(id):n.add(id);return n}),[]);const isPinned=useCallback((id:string)=>pinned.has(id),[pinned]);return {pinned,toggle,isPinned}}
+</script>
+
+<!-- PHASE 6: MOBILE WEB -->
+<script type="text/plain" data-path="src/components/mobile/CameraCapture.tsx" data-phase="6">
+import React from 'react';
+export const CameraCapture:React.FC<{onCapture:(f:File)=>void;children?:React.ReactNode}>=({onCapture,children})=>(<label style={{display:'inline-flex',alignItems:'center',gap:8,cursor:'pointer'}}><input type="file" accept="image/*" capture="environment" onChange={e=>{const f=e.target.files?.[0];if(f)onCapture(f)}} style={{display:'none'}}/>{children??<span>📷 التقاط</span>}</label>);
+</script>
+
+<script type="text/plain" data-path="src/components/mobile/AudioVisualizer.tsx" data-phase="6">
+import React,{useEffect,useRef,useState} from 'react';
+export const AudioVisualizer:React.FC<{active:boolean;onLevel?:(l:number)=>void}>=({active,onLevel})=>{
+const ref=useRef<HTMLCanvasElement>(null);const [err,setErr]=useState<string|null>(null);
+useEffect(()=>{if(!active)return;let stream:MediaStream|null=null;let ctx:AudioContext|null=null;let raf=0;
+(async()=>{try{stream=await navigator.mediaDevices.getUserMedia({audio:true});ctx=new (window.AudioContext||(window as any).webkitAudioContext)();const src=ctx.createMediaStreamSource(stream);const an=ctx.createAnalyser();an.fftSize=256;src.connect(an);const data=new Uint8Array(an.frequencyBinCount);const draw=()=>{an.getByteFrequencyData(data);let sum=0;for(const v of data)sum+=v;const avg=sum/data.length;onLevel?.(avg/255);const c=ref.current;if(c){const c2=c.getContext('2d')!;const w=c.width,h=c.height;c2.clearRect(0,0,w,h);const bw=w/data.length;for(let i=0;i<data.length;i++){const bh=(data[i]/255)*h;c2.fillStyle='hsl('+(35+(data[i]/255)*30)+',70%,'+(55-(data[i]/255)*15)+'%)';c2.fillRect(i*bw,h-bh,Math.max(1,bw-1),bh)}}raf=requestAnimationFrame(draw)};draw()}catch{setErr('لا يمكن الوصول للميكروفون')}})();
+return()=>{cancelAnimationFrame(raf);stream?.getTracks().forEach(t=>t.stop());ctx?.close()}},[active,onLevel]);
+if(err)return <div style={{fontSize:'var(--fs-xs)',color:'var(--color-danger)'}}>{err}</div>;
+return <canvas ref={ref} width={280} height={40} style={{width:'100%',height:40,borderRadius:'var(--radius-md)',background:'var(--bg-muted)'}}/>;
+};
+</script>
+
+<script type="text/plain" data-path="src/components/mobile/SwipeNavigation.tsx" data-phase="6">
+import React from 'react';
+import {useDrag} from '@use-gesture/react';
+import {motion,useAnimation} from 'motion/react';
+interface Props{onSwipeLeft?:()=>void;onSwipeRight?:()=>void;onSwipeUp?:()=>void;onSwipeDown?:()=>void;threshold?:number;children:React.ReactNode}
+export const SwipeNavigation:React.FC<Props>=({onSwipeLeft,onSwipeRight,onSwipeUp,onSwipeDown,threshold=60,children})=>{
+const ctrl=useAnimation();
+const bind=useDrag(({down,movement:[mx,my],direction:[dx,dy],velocity:[vx,vy]})=>{if(down){ctrl.start({x:mx*.3,transition:{type:'tween',duration:0}});return}const ax=Math.abs(mx),ay=Math.abs(my);if(ax>ay&&ax>threshold&&vx>.3){if(dx>0&&onSwipeRight)onSwipeRight();else if(dx<0&&onSwipeLeft)onSwipeLeft()}else if(ay>ax&&ay>threshold&&vy>.3){if(dy>0&&onSwipeDown)onSwipeDown();else if(dy<0&&onSwipeUp)onSwipeUp()}ctrl.start({x:0,transition:{type:'spring',stiffness:400,damping:30}})});
+return <motion.div {...bind()} animate={ctrl} style={{touchAction:'pan-y',userSelect:'none',width:'100%'}}>{children}</motion.div>;
+};
+</script>
+
+<script type="text/plain" data-path="src/components/mobile/PinchZoom.tsx" data-phase="6">
+import React,{useState} from 'react';
+import {usePinch,useDrag} from '@use-gesture/react';
+import {motion,useAnimation} from 'motion/react';
+interface Props{minScale?:number;maxScale?:number;children:React.ReactNode}
+export const PinchZoom:React.FC<Props>=({minScale=1,maxScale=5,children})=>{
+const [scale,setScale]=useState(1);const [pos,setPos]=useState({x:0,y:0});const ctrl=useAnimation();
+const pinch=usePinch(({offset:[s],last})=>{const c=Math.max(minScale,Math.min(maxScale,s));setScale(c);if(last&&c<=minScale*1.05){setPos({x:0,y:0});ctrl.start({x:0,y:0})}},{scaleBounds:{min:minScale,max:maxScale},from:()=>[scale,0]});
+const drag=useDrag(({offset:[x,y],down})=>{if(scale>minScale*1.05){setPos({x,y});ctrl.start({x,y,transition:{type:'tween',duration:down?0:.2}})}},{from:()=>[pos.x,pos.y]});
+return <div style={{overflow:'hidden',touchAction:'none',width:'100%',height:'100%'}}><motion.div {...pinch()} {...drag()} animate={ctrl} style={{transformOrigin:'center',scale,width:'100%',height:'100%',cursor:scale>1?'grab':'default'}}>{children}</motion.div></div>;
+};
+</script>
+
+<script type="text/plain" data-path="src/components/ui/PhotoPreview.tsx" data-phase="6">
+import React,{useEffect} from 'react';
+import {motion,AnimatePresence} from 'motion/react';
+interface Props{photos:string[];index:number;open:boolean;onClose:()=>void;onChange:(i:number)=>void}
+export const PhotoPreview:React.FC<Props>=({photos,index,open,onClose,onChange})=>{
+useEffect(()=>{if(!open)return;const h=(e:KeyboardEvent)=>{if(e.key==='Escape')onClose();else if(e.key==='ArrowLeft')onChange((index+1)%photos.length);else if(e.key==='ArrowRight')onChange((index-1+photos.length)%photos.length)};document.addEventListener('keydown',h);document.body.style.overflow='hidden';return()=>{document.removeEventListener('keydown',h);document.body.style.overflow=''}},[open,index,photos.length,onClose,onChange]);
+return <AnimatePresence>{open&&<motion.div initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}} onClick={onClose} style={{position:'fixed',inset:0,zIndex:2000,background:'rgba(0,0,0,.95)',display:'flex',alignItems:'center',justifyContent:'center',padding:20}}>
+<button onClick={onClose} aria-label="إغلاق" style={{position:'absolute',top:20,right:20,width:44,height:44,borderRadius:'50%',border:'none',background:'rgba(255,255,255,.15)',color:'#fff',fontSize:22,cursor:'pointer'}}>×</button>
+{photos.length>1&&<><button onClick={e=>{e.stopPropagation();onChange((index-1+photos.length)%photos.length)}} style={{position:'absolute',left:20,top:'50%',transform:'translateY(-50%)',width:48,height:48,borderRadius:'50%',border:'none',background:'rgba(255,255,255,.15)',color:'#fff',fontSize:24,cursor:'pointer'}}>‹</button><button onClick={e=>{e.stopPropagation();onChange((index+1)%photos.length)}} style={{position:'absolute',right:20,top:'50%',transform:'translateY(-50%)',width:48,height:48,borderRadius:'50%',border:'none',background:'rgba(255,255,255,.15)',color:'#fff',fontSize:24,cursor:'pointer'}}>›</button></>}
+<motion.img key={index} src={photos[index]} initial={{opacity:0,scale:.95}} animate={{opacity:1,scale:1}} onClick={e=>e.stopPropagation()} style={{maxWidth:'95%',maxHeight:'95%',objectFit:'contain',borderRadius:'var(--radius-md)'}}/>
+<div style={{position:'absolute',bottom:20,left:'50%',transform:'translateX(-50%)',color:'#fff',fontSize:'var(--fs-sm)',fontWeight:700,background:'rgba(0,0,0,.6)',padding:'6px 14px',borderRadius:'var(--radius-full)'}}>{index+1} / {photos.length}</div>
+</motion.div>}</AnimatePresence>;
+};
+</script>
+
+<script type="text/plain" data-path="src/lib/haptics.ts" data-phase="6">
+export function haptic(p:'light'|'medium'|'heavy'|'success'|'error'='light'){if(typeof navigator==='undefined'||!('vibrate' in navigator))return;const m:Record<string,number|number[]>={light:10,medium:25,heavy:50,success:[15,30,15],error:[40,30,40]};try{navigator.vibrate(m[p])}catch{}}
+</script>
+
+<script type="text/plain" data-path="src/hooks/useHaptics.ts" data-phase="6">
+import {useCallback} from 'react';
+import {haptic} from '../lib/haptics';
+export function useHaptics(){return useCallback((p:Parameters<typeof haptic>[0])=>haptic(p),[])}
+</script>
+
+<!-- PHASE 7: REPORTS -->
+<script type="text/plain" data-path="src/components/charts/TrendChart.tsx" data-phase="7">
+import React,{useMemo} from 'react';
+export interface TrendPoint{label:string;open:number;closed:number}
+export const TrendChart:React.FC<{data:TrendPoint[];height?:number}>=({data,height=200})=>{
+const max=useMemo(()=>Math.max(1,...data.flatMap(d=>[d.open,d.closed])),[data]);const w=100/Math.max(1,data.length-1);
+const line=(k:'open'|'closed')=>data.map((d,i)=>(i===0?'M':'L')+' '+(i*w)+' '+(100-(d[k]/max)*100)).join(' ');
+const area=(k:'open'|'closed')=>line(k)+' L '+((data.length-1)*w)+' 100 L 0 100 Z';
+return <div style={{background:'var(--bg-surface)',border:'1px solid var(--border-subtle)',borderRadius:'var(--radius-lg)',padding:16}}>
+<div style={{display:'flex',gap:16,marginBottom:12,fontSize:'var(--fs-xs)'}}><Lg c="var(--color-danger)" l="مفتوحة"/><Lg c="var(--color-success)" l="مغلقة"/></div>
+<svg viewBox="0 0 100 100" preserveAspectRatio="none" style={{width:'100%',height}}>
+{[0,25,50,75,100].map(y=><line key={y} x1={0} y1={y} x2={100} y2={y} stroke="var(--border-subtle)" strokeWidth={.2} vectorEffect="non-scaling-stroke"/>)}
+<path d={area('open')} fill="var(--color-danger)" opacity={.12}/><path d={line('open')} fill="none" stroke="var(--color-danger)" strokeWidth={1.5} vectorEffect="non-scaling-stroke"/>
+<path d={area('closed')} fill="var(--color-success)" opacity={.12}/><path d={line('closed')} fill="none" stroke="var(--color-success)" strokeWidth={1.5} vectorEffect="non-scaling-stroke"/>
+</svg>
+<div style={{display:'flex',justifyContent:'space-between',fontSize:10,color:'var(--text-tertiary)',marginTop:6}}>{data.map((d,i)=><span key={i}>{d.label}</span>)}</div>
+</div>;
+};
+const Lg:React.FC<{c:string;l:string}>=({c,l})=>(<span style={{display:'inline-flex',alignItems:'center',gap:6,fontWeight:700,color:'var(--text-secondary)'}}><span style={{width:12,height:3,background:c,borderRadius:2}}/>{l}</span>);
+</script>
+
+<script type="text/plain" data-path="src/components/ui/QRCode.tsx" data-phase="7">
+import React from 'react';
+import {QRCodeSVG} from 'qrcode.react';
+interface Props{observationId:string;size?:number;baseUrl?:string}
+export const ObservationQRCode:React.FC<Props>=({observationId,size=120,baseUrl=window.location.origin})=>{
+const url=baseUrl+'/obs/'+observationId;
+return <div style={{display:'inline-flex',flexDirection:'column',alignItems:'center',gap:6}}><div style={{padding:8,background:'#fff',borderRadius:'var(--radius-md)'}}><QRCodeSVG value={url} size={size} level="M" bgColor="#ffffff" fgColor="#0f2237"/></div><code style={{fontSize:10,color:'var(--text-tertiary)'}}>{observationId}</code></div>;
+};
+export const PrintableQRCode:React.FC<Props&{label?:string}>=(p)=>(<div style={{textAlign:'center',padding:16,border:'1px solid var(--border-subtle)',borderRadius:'var(--radius-md)'}}>{p.label&&<div style={{fontSize:'var(--fs-xs)',fontWeight:700,marginBottom:8}}>{p.label}</div>}<ObservationQRCode {...p}/></div>);
+</script>
+
+<script type="text/plain" data-path="src/lib/share.ts" data-phase="7">
+import {db} from './firebase';
+import {addDoc,collection,doc,getDoc,serverTimestamp} from 'firebase/firestore';
+export interface SharedReport{id:string;reportType:string;payload:unknown;expiresAt:number;createdAt:number;createdBy:string}
+export async function createShareLink(reportType:string,payload:unknown,expiresInHours=168,createdBy='user'):Promise<string>{const ref=await addDoc(collection(db,'sharedReports'),{reportType,payload,expiresAt:Date.now()+expiresInHours*3600000,createdAt:serverTimestamp(),createdBy});return window.location.origin+'/shared/'+ref.id}
+export async function getSharedReport(id:string):Promise<SharedReport|null>{const snap=await getDoc(doc(db,'sharedReports',id));if(!snap.exists())return null;const d=snap.data();if(d.expiresAt<Date.now())return null;return {id:snap.id,...d} as SharedReport}
+export async function copyShareLink(url:string):Promise<boolean>{try{await navigator.clipboard.writeText(url);return true}catch{return false}}
+</script>
+
+<script type="text/plain" data-path="src/components/reports/ShareReportButton.tsx" data-phase="7">
+import React,{useState} from 'react';
+import {Button} from '../ui/Button';
+import {useToast} from '../ui/Toast';
+import {createShareLink,copyShareLink} from '../../lib/share';
+interface Props{reportType:string;payload:unknown;expiresInHours?:number}
+export const ShareReportButton:React.FC<Props>=({reportType,payload,expiresInHours=168})=>{
+const toast=useToast();const [loading,setLoading]=useState(false);
+const handle=async()=>{setLoading(true);try{const url=await createShareLink(reportType,payload,expiresInHours);const ok=await copyShareLink(url);if(ok)toast.success('تم نسخ رابط المشاركة');else toast.info('الرابط: '+url)}catch{toast.error('فشل الإنشاء')}finally{setLoading(false)}};
+return <Button variant="secondary" size="sm" icon="🔗" loading={loading} onClick={handle}>مشاركة برابط</Button>;
+};
+</script>
+
+<script type="text/plain" data-path="src/components/reports/ScheduleReportModal.tsx" data-phase="7">
+import React,{useState} from 'react';
+import {Button} from '../ui/Button';
+import {useToast} from '../ui/Toast';
+import {db} from '../../lib/firebase';
+import {addDoc,collection,serverTimestamp} from 'firebase/firestore';
+interface Props{open:boolean;onClose:()=>void;reportType:string}
+type Freq='daily'|'weekly'|'monthly';
+export const ScheduleReportModal:React.FC<Props>=({open,onClose,reportType})=>{
+const toast=useToast();const [freq,setFreq]=useState<Freq>('weekly');const [emails,setEmails]=useState<string[]>([]);const [inp,setInp]=useState('');const [saving,setSaving]=useState(false);
+if(!open)return null;
+const addEmail=()=>{const e=inp.trim();if(!e||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)||emails.includes(e))return;setEmails([...emails,e]);setInp('')};
+const save=async()=>{if(emails.length===0){toast.warning('أضف مستلماً واحداً على الأقل');return}setSaving(true);try{await addDoc(collection(db,'scheduledReports'),{reportType,frequency:freq,recipients:emails,enabled:true,createdAt:serverTimestamp(),nextRunAt:computeNext(freq)});toast.success('تم جدولة التقرير');onClose()}catch{toast.error('فشل الجدولة')}finally{setSaving(false)}};
+return <div role="dialog" aria-modal="true" onClick={e=>{if(e.target===e.currentTarget)onClose()}} style={{position:'fixed',inset:0,zIndex:1200,background:'rgba(15,34,55,.55)',backdropFilter:'blur(4px)',display:'flex',alignItems:'center',justifyContent:'center',padding:16}}>
+<div style={{width:'100%',maxWidth:480,background:'var(--bg-elevated)',borderRadius:'var(--radius-xl)',padding:24,boxShadow:'var(--shadow-xl)'}}>
+<h3 style={{fontSize:'var(--fs-lg)',fontWeight:900,marginBottom:20}}>جدولة تقرير {reportType}</h3>
+<div style={{marginBottom:16}}><label style={{fontSize:'var(--fs-xs)',fontWeight:700,color:'var(--text-secondary)',marginBottom:6,display:'block'}}>التكرار</label><div style={{display:'flex',gap:8}}>{(['daily','weekly','monthly'] as const).map(f=><button key={f} type="button" onClick={()=>setFreq(f)} style={{flex:1,padding:'10px 12px',borderRadius:'var(--radius-md)',border:'1.5px solid '+(freq===f?'var(--gem-gold)':'var(--border-subtle)'),background:freq===f?'var(--bg-active)':'var(--bg-surface)',color:freq===f?'var(--gem-gold-dark)':'var(--text-primary)',fontWeight:700,fontSize:'var(--fs-sm)',cursor:'pointer'}}>{f==='daily'?'يومي':f==='weekly'?'أسبوعي':'شهري'}</button>)}</div></div>
+<div style={{marginBottom:20}}><label style={{fontSize:'var(--fs-xs)',fontWeight:700,color:'var(--text-secondary)',marginBottom:6,display:'block'}}>المستلمون</label><div style={{display:'flex',gap:8,marginBottom:8}}><input type="email" value={inp} onChange={e=>setInp(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();addEmail()}}} placeholder="user@company.com" style={{flex:1,padding:'10px 12px',borderRadius:'var(--radius-md)',border:'1.5px solid var(--border-subtle)',background:'var(--bg-surface)',color:'var(--text-primary)',fontSize:'var(--fs-sm)',fontFamily:'inherit'}}/><Button variant="secondary" onClick={addEmail}>إضافة</Button></div><div style={{display:'flex',flexWrap:'wrap',gap:6}}>{emails.map(e=><span key={e} style={{display:'inline-flex',alignItems:'center',gap:4,padding:'4px 10px',borderRadius:'var(--radius-full)',background:'var(--bg-active)',color:'var(--gem-gold-dark)',fontSize:'var(--fs-xs)',fontWeight:700}}>{e}<button onClick={()=>setEmails(emails.filter(x=>x!==e))} style={{border:'none',background:'transparent',cursor:'pointer',color:'inherit',fontSize:12}}>×</button></span>)}</div></div>
+<div style={{display:'flex',gap:12,justifyContent:'flex-end'}}><Button variant="ghost" onClick={onClose} disabled={saving}>إلغاء</Button><Button variant="primary" loading={saving} onClick={save}>جدولة</Button></div>
+</div></div>;
+};
+function computeNext(f:Freq):number{const now=Date.now(),d=86400000;return f==='daily'?now+d:f==='weekly'?now+7*d:now+30*d}
+</script>
+
+<script type="text/plain" data-path="src/components/reports/ReportTemplatePicker.tsx" data-phase="7">
+import React from 'react';
+export interface ReportTemplate{id:string;name:string;icon:string;description:string}
+export const DEFAULT_TEMPLATES:ReportTemplate[]=[{id:'standard',name:'قياسي',icon:'📄',description:'كل الحقول'},{id:'executive',name:'تنفيذي',icon:'📊',description:'ملخص برسوم'},{id:'minimal',name:'مصغر',icon:'📝',description:'أساسي فقط'},{id:'photo',name:'مصور',icon:'📷',description:'التركيز على الصور'}];
+interface Props{selected:string;onChange:(id:string)=>void}
+export const ReportTemplatePicker:React.FC<Props>=({selected,onChange})=>(<div style={{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(200px,1fr))',gap:12}}>{DEFAULT_TEMPLATES.map(t=><button key={t.id} type="button" onClick={()=>onChange(t.id)} style={{textAlign:'start',padding:16,borderRadius:'var(--radius-lg)',border:'2px solid '+(selected===t.id?'var(--gem-gold)':'var(--border-subtle)'),background:selected===t.id?'var(--bg-active)':'var(--bg-surface)',cursor:'pointer'}}><div style={{fontSize:28,marginBottom:8}}>{t.icon}</div><div style={{fontSize:'var(--fs-sm)',fontWeight:800,color:'var(--text-primary)',marginBottom:4}}>{t.name}</div><div style={{fontSize:'var(--fs-xs)',color:'var(--text-tertiary)'}}>{t.description}</div></button>)}</div>);
+</script>
+
+<script type="text/plain" data-path="src/styles/print.css" data-phase="7">
+@media print{@page{size:A4;margin:15mm 12mm}body{background:#fff!important;color:#000!important;font-size:11pt}nav,aside,.no-print,.top-nav,.sidebar,[role="navigation"],.toast-container,button:not(.print-show),.actions-col{display:none!important}main,.container,.print-container{padding:0!important;max-width:100%!important}.avoid-break,h1,h2,h3,tr{page-break-inside:avoid;break-inside:avoid}h1,h2,h3{page-break-after:avoid;color:#0f2237!important}table{width:100%;border-collapse:collapse;font-size:10pt}thead{display:table-header-group;background:#0f2237!important;color:#fff!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}tr{page-break-inside:avoid;border-bottom:1px solid #ccc}th,td{padding:6px 8px;border:1px solid #ddd;text-align:right}img{max-width:100%!important;page-break-inside:avoid}*{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important;box-shadow:none!important;text-shadow:none!important;animation:none!important;transition:none!important;transform:none!important}}
+.print-header,.print-footer{display:none}
+</script>
+
+<!-- PHASE 8: MISC -->
+<script type="text/plain" data-path="src/components/comments/CommentThread.tsx" data-phase="8">
+import React,{useState} from 'react';
+import {Button} from '../ui/Button';
+export interface Comment{id:string;author:{name:string};text:string;createdAt:number}
+export const CommentThread:React.FC<{comments:Comment[];onAdd:(t:string)=>void;currentUser:{name:string}}>=({comments,onAdd,currentUser})=>{
+const [text,setText]=useState('');
+const submit=()=>{if(!text.trim())return;onAdd(text.trim());setText('')};
+return <div style={{display:'flex',flexDirection:'column',gap:12}}>
+{comments.length===0?<div style={{padding:20,textAlign:'center',color:'var(--text-tertiary)',fontSize:'var(--fs-xs)'}}>💬 لا توجد تعليقات</div>:comments.map(c=><div key={c.id} style={{display:'flex',gap:10}}><div style={{width:32,height:32,borderRadius:'50%',flexShrink:0,background:'var(--gem-gold)',color:'#fff',display:'flex',alignItems:'center',justifyContent:'center',fontSize:12,fontWeight:900}}>{c.author.name.charAt(0).toUpperCase()}</div><div style={{flex:1,minWidth:0}}><div style={{display:'flex',gap:8,alignItems:'baseline',marginBottom:2}}><span style={{fontSize:'var(--fs-xs)',fontWeight:800}}>{c.author.name}</span><span style={{fontSize:10,color:'var(--text-tertiary)'}}>{new Date(c.createdAt).toLocaleString('ar-EG')}</span></div><div style={{fontSize:'var(--fs-sm)',background:'var(--bg-muted)',padding:'8px 12px',borderRadius:'var(--radius-md)',wordBreak:'break-word'}}>{c.text}</div></div></div>)}
+<div style={{display:'flex',gap:8,alignItems:'flex-start',marginTop:8}}><textarea value={text} onChange={e=>setText(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey))submit()}} placeholder={'تعليق كـ '+currentUser.name+'...'} rows={2} maxLength={1000} style={{flex:1,padding:'8px 12px',borderRadius:'var(--radius-md)',border:'1.5px solid var(--border-subtle)',background:'var(--bg-surface)',color:'var(--text-primary)',fontSize:'var(--fs-sm)',resize:'vertical',fontFamily:'inherit',outline:'none'}}/><Button variant="primary" size="sm" onClick={submit} disabled={!text.trim()}>إرسال</Button></div>
+</div>;
+};
+</script>
+
+<script type="text/plain" data-path="src/hooks/useOffline.ts" data-phase="8">
+import {useEffect,useState} from 'react';
+export function useOffline(){const [off,setOff]=useState(()=>typeof navigator!=='undefined'?!navigator.onLine:false);useEffect(()=>{const on=()=>setOff(false);const of=()=>setOff(true);window.addEventListener('online',on);window.addEventListener('offline',of);return()=>{window.removeEventListener('online',on);window.removeEventListener('offline',of)}},[]);return off}
+</script>
+
+<script type="text/plain" data-path="src/components/ui/OfflineIndicator.tsx" data-phase="8">
+import React from 'react';
+import {motion,AnimatePresence} from 'motion/react';
+import {useOffline} from '../../hooks/useOffline';
+export const OfflineIndicator:React.FC=()=>{const off=useOffline();return <AnimatePresence>{off&&<motion.div initial={{y:-40,opacity:0}} animate={{y:0,opacity:1}} exit={{y:-40,opacity:0}} role="status" style={{position:'fixed',top:0,left:0,right:0,zIndex:1500,background:'var(--color-warning)',color:'#fff',textAlign:'center',padding:'8px 16px',fontSize:'var(--fs-xs)',fontWeight:800,display:'flex',alignItems:'center',justifyContent:'center',gap:8}}><span style={{width:8,height:8,borderRadius:'50%',background:'#fff',animation:'gem-pulse 1.5s infinite'}}/>أنت غير متصل — التغييرات ستُزامَن< style/></motion.div>}<style>{'@keyframes gem-pulse{0%,100%{opacity:1}50%{opacity:.3}}'}</style></AnimatePresence>};
+</script>
+
+<script type="text/plain" data-path="src/components/ui/ErrorBoundary.tsx" data-phase="8">
+import React,{Component,ErrorInfo,ReactNode} from 'react';
+interface Props{children:ReactNode;fallback?:(e:Error,r:()=>void)=>ReactNode;onError?:(e:Error,i:ErrorInfo)=>void}
+interface State{hasError:boolean;error?:Error}
+export class ErrorBoundary extends Component<Props,State>{
+state:State={hasError:false};
+static getDerivedStateFromError(error:Error):State{return{hasError:true,error}}
+componentDidCatch(error:Error,info:ErrorInfo){console.error('[GEM ErrorBoundary]',error,info);this.props.onError?.(error,info)}
+reset=()=>this.setState({hasError:false,error:undefined});
+render(){if(!this.state.hasError)return this.props.children;if(this.props.fallback)return this.props.fallback(this.state.error!,this.reset);return <div style={{display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',padding:48,minHeight:300,textAlign:'center'}}><div style={{fontSize:56,marginBottom:12}}>⚠️</div><h2 style={{fontSize:'var(--fs-xl)',fontWeight:900,marginBottom:8}}>حدث خطأ غير متوقع</h2><p style={{fontSize:'var(--fs-sm)',color:'var(--text-tertiary)',marginBottom:20,maxWidth:400}}>{this.state.error?.message??'يرجى المحاولة مرة أخرى'}</p><button type="button" onClick={this.reset} style={{padding:'10px 24px',borderRadius:'var(--radius-md)',background:'var(--gem-gold)',color:'#fff',border:'none',fontWeight:800,cursor:'pointer'}}>إعادة المحاولة</button></div>}
+}
+export function withErrorBoundary<P extends object>(W:React.ComponentType<P>,fb?:Props['fallback']):React.FC<P>{const C:React.FC<P>=(p)=><ErrorBoundary fallback={fb}><W {...p}/></ErrorBoundary>;C.displayName='withErrorBoundary('+(W.displayName||W.name)+')';return C}
+</script>
+
+<!-- PHASE 9: I18N -->
+<script type="text/plain" data-path="src/i18n/index.ts" data-phase="9">
+import i18n from 'i18next';
+import {initReactI18next} from 'react-i18next';
+import LanguageDetector from 'i18next-browser-languagedetector';
+import ar from './ar.json';
+import en from './en.json';
+i18n.use(LanguageDetector).use(initReactI18next).init({resources:{ar:{translation:ar},en:{translation:en}},fallbackLng:'ar',defaultNS:'translation',interpolation:{escapeValue:false},detection:{order:['localStorage','navigator'],lookupLocalStorage:'gem:lang',caches:['localStorage']}});
+i18n.on('languageChanged',lng=>{document.documentElement.lang=lng;document.documentElement.dir=lng==='ar'?'rtl':'ltr'});
+export default i18n;
+</script>
+
+<script type="text/plain" data-path="src/i18n/ar.json" data-phase="9">
+{"common":{"save":"حفظ","cancel":"إلغاء","next":"التالي","prev":"السابق","delete":"حذف","edit":"تعديل","view":"عرض","close":"إغلاق","search":"بحث","confirm":"تأكيد","loading":"جاري التحميل...","noData":"لا توجد بيانات","required":"مطلوب","yes":"نعم","no":"لا","all":"الكل","selectAll":"تحديد الكل","clear":"مسح","apply":"تطبيق","retry":"إعادة المحاولة","error":"خطأ","success":"نجاح","warning":"تحذير","info":"معلومة"},"nav":{"dashboard":"لوحة التحكم","observations":"الملاحظات","ir":"طلبات المعلومات","reports":"التقارير","settings":"الإعدادات","logout":"تسجيل خروج","profile":"الملف الشخصي"},"observation":{"title":"الملاحظات","new":"ملاحظة جديدة","fields":{"specialty":"التخصص","title":"العنوان","description":"الوصف","location":"الموقع","photos":"الصور","priority":"الأولوية","dueDate":"الاستحقاق","tags":"الوسوم","status":"الحالة"},"priority":{"low":"منخفضة","medium":"متوسطة","high":"عالية","critical":"حرجة"},"status":{"open":"مفتوحة","inProgress":"قيد التنفيذ","closed":"مغلقة"}},"reports":{"share":"مشاركة","schedule":"جدولة","export":"تصدير","templates":"قوالب","qrCode":"QR","print":"طباعة"}}
+</script>
+
+<script type="text/plain" data-path="src/i18n/en.json" data-phase="9">
+{"common":{"save":"Save","cancel":"Cancel","next":"Next","prev":"Previous","delete":"Delete","edit":"Edit","view":"View","close":"Close","search":"Search","confirm":"Confirm","loading":"Loading...","noData":"No data","required":"Required","yes":"Yes","no":"No","all":"All","selectAll":"Select All","clear":"Clear","apply":"Apply","retry":"Retry","error":"Error","success":"Success","warning":"Warning","info":"Info"},"nav":{"dashboard":"Dashboard","observations":"Observations","ir":"Information Requests","reports":"Reports","settings":"Settings","logout":"Logout","profile":"Profile"},"observation":{"title":"Observations","new":"New Observation","fields":{"specialty":"Specialty","title":"Title","description":"Description","location":"Location","photos":"Photos","priority":"Priority","dueDate":"Due Date","tags":"Tags","status":"Status"},"priority":{"low":"Low","medium":"Medium","high":"High","critical":"Critical"},"status":{"open":"Open","inProgress":"In Progress","closed":"Closed"}},"reports":{"share":"Share","schedule":"Schedule","export":"Export","templates":"Templates","qrCode":"QR","print":"Print"}}
+</script>
+
+<!-- PHASE 10: BACKEND -->
+<script type="text/plain" data-path="src/lib/firebase.ts" data-phase="10">
+import {initializeApp,getApps,FirebaseApp} from 'firebase/app';
+import {getFirestore,Firestore} from 'firebase/firestore';
+import {getAuth,Auth} from 'firebase/auth';
+const cfg={apiKey:import.meta.env.VITE_FIREBASE_API_KEY,authDomain:import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,projectId:import.meta.env.VITE_FIREBASE_PROJECT_ID,storageBucket:import.meta.env.VITE_FIREBASE_STORAGE_BUCKET,messagingSenderId:import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID,appId:import.meta.env.VITE_FIREBASE_APP_ID};
+let app:FirebaseApp;if(getApps().length===0)app=initializeApp(cfg);else app=getApps()[0];
+export const db:Firestore=getFirestore(app);
+export const auth:Auth=getAuth(app);
+</script>
+
+<script type="text/plain" data-path="functions/src/index.ts" data-phase="10">
+import * as functions from 'firebase-functions';
+import * as admin from 'firebase-admin';
+import {Resend} from 'resend';
+admin.initializeApp();
+const db=admin.firestore();
+const resend=new Resend(functions.config().resend.key);
+export const onObservationStatusChange=functions.firestore.document('observations/{obsId}').onUpdate(async(change,context)=>{
+const before=change.before.data();const after=change.after.data();
+if(before.status===after.status)return null;
+const p=await db.collection('projects').doc(after.projectId??'default').get();
+const to:string[]=p.get('notificationEmails')??[];if(!to.length)return null;
+await resend.emails.send({from:'GEM <noreply@gem-app.com>',to,subject:'تحديث حالة: '+after.title,html:'<div dir="rtl"><h2>'+after.title+'</h2><p>من '+before.status+' إلى '+after.status+'</p></div>'});
+return null;
+});
+export const processScheduledReports=functions.pubsub.schedule('every 60 minutes').onRun(async()=>{
+const now=Date.now();const due=await db.collection('scheduledReports').where('enabled','==',true).where('nextRunAt','<=',now).get();
+for(const d of due.docs){const r=d.data();try{await resend.emails.send({from:'GEM Reports <reports@gem-app.com>',to:r.recipients,subject:'تقرير '+r.reportType,html:'<div dir="rtl"><h2>تقرير '+r.reportType+'</h2></div>'});const nx=r.frequency==='daily'?now+86400000:r.frequency==='weekly'?now+7*86400000:now+30*86400000;await d.ref.update({nextRunAt:nx,lastRunAt:now})}catch(e){console.error(e)}}
+});
+export const checkDeadlines=functions.pubsub.schedule('every 6 hours').onRun(async()=>{
+const soon=Date.now()+2*86400000;const due=await db.collection('observations').where('status','==','open').where('dueDate','<=',soon).get();
+if(due.empty)return null;const tokens=(await db.collection('fcmTokens').get()).docs.map(d=>d.get('token'));if(!tokens.length)return null;
+await admin.messaging().sendEachForMulticast({tokens,notification:{title:'⏰ استحقاق قريب',body:due.size+' ملاحظة تحتاج مراجعة'}});return null;
+});
+</script>
+
+<script type="text/plain" data-path="functions/package.json" data-phase="10">
+{"name":"gem-functions","engines":{"node":"20"},"main":"lib/index.js","scripts":{"build":"tsc","serve":"npm run build && firebase emulators:start --only functions"},"dependencies":{"firebase-admin":"^12.0.0","firebase-functions":"^5.0.0","resend":"^3.2.0"},"devDependencies":{"typescript":"^5.4.0"}}
+</script>
+
+<!-- PHASE 11: CONTEXT -->
+<script type="text/plain" data-path="src/contexts/ProjectContext.tsx" data-phase="11">
+import React,{createContext,useContext,useState,useEffect,useCallback} from 'react';
+export interface Project{id:string;name:string;code:string;color?:string}
+interface Ctx{projects:Project[];currentProject:Project|null;setCurrentProject:(id:string)=>void;addProject:(p:Omit<Project,'id'>)=>void}
+const PC=createContext<Ctx|undefined>(undefined);const K='gem:current-project';
+export const ProjectProvider:React.FC<{projects:Project[];children:React.ReactNode}>=({projects,children})=>{
+const [list,setList]=useState<Project[]>(projects);const [cid,setCid]=useState<string|null>(()=>localStorage.getItem(K)??projects[0]?.id??null);
+const cur=list.find(p=>p.id===cid)??list[0]??null;
+useEffect(()=>{if(cur)localStorage.setItem(K,cur.id)},[cur]);
+const setCurrentProject=useCallback((id:string)=>setCid(id),[]);
+const addProject=useCallback((p:Omit<Project,'id'>)=>{const n={...p,id:'p_'+Date.now()};setList(prev=>[...prev,n]);setCid(n.id)},[]);
+return <PC.Provider value={{projects:list,currentProject:cur,setCurrentProject,addProject}}>{children}</PC.Provider>;
+};
+export function useProject(){const c=useContext(PC);if(!c)throw new Error('useProject must be used within <ProjectProvider>');return c}
+export const ProjectSwitcher:React.FC=()=>{const {projects,currentProject,setCurrentProject}=useProject();if(projects.length<=1)return null;return <select value={currentProject?.id??''} onChange={e=>setCurrentProject(e.target.value)} style={{padding:'6px 12px',borderRadius:'var(--radius-md)',border:'1px solid var(--border-subtle)',background:'var(--bg-surface)',color:'var(--text-primary)',fontSize:'var(--fs-xs)',fontWeight:700,cursor:'pointer'}}>{projects.map(p=><option key={p.id} value={p.id}>{p.name} ({p.code})</option>)}</select>};
+</script>
+
+<script type="text/plain" data-path="src/lib/queryClient.ts" data-phase="11">
+import {QueryClient} from '@tanstack/react-query';
+export const queryClient=new QueryClient({defaultOptions:{queries:{staleTime:30000,gcTime:300000,retry:2,refetchOnWindowFocus:false},mutations:{retry:1}}});
+</script>
+
+<script type="text/plain" data-path="src/contexts/QueryProvider.tsx" data-phase="11">
+import React from 'react';
+import {QueryClientProvider} from '@tanstack/react-query';
+import {ReactQueryDevtools} from '@tanstack/react-query-devtools';
+import {queryClient} from '../lib/queryClient';
+export const QueryProvider:React.FC<{children:React.ReactNode}>=({children})=>(<QueryClientProvider client={queryClient}>{children}{import.meta.env.DEV&&<ReactQueryDevtools initialIsOpen={false}/>}</QueryClientProvider>);
+</script>
+
+<!-- PHASE 12: APP + TESTS -->
+<script type="text/plain" data-path="src/App.tsx" data-phase="12">
+import React,{useState,useEffect} from 'react';
+import {ThemeProvider,ThemeToggle,useTheme} from './contexts/ThemeContext';
+import {QueryProvider} from './contexts/QueryProvider';
+import {ProjectProvider,ProjectSwitcher} from './contexts/ProjectContext';
+import {ToastProvider,useToast} from './components/ui/Toast';
+import {ErrorBoundary} from './components/ui/ErrorBoundary';
+import {Button,ButtonStyles} from './components/ui/Button';
+import {OfflineIndicator} from './components/ui/OfflineIndicator';
+import {ShortcutsHelpModal} from './components/ui/ShortcutsHelpModal';
+import {Sidebar} from './components/layout/Sidebar';
+import {Breadcrumbs} from './components/layout/Breadcrumbs';
+import {UserProfile} from './components/layout/UserProfile';
+import {PageTransition} from './components/layout/PageTransition';
+import {ObservationWizard} from './components/forms/ObservationWizard';
+import {TrendChart} from './components/charts/TrendChart';
+import {useKeyboardShortcuts} from './hooks/useKeyboardShortcuts';
+import {useUIStore} from './stores/useUIStore';
+import {useAuthStore} from './stores/useAuthStore';
+import {useObservationsStore} from './stores/useObservationsStore';
+import {useObservationsQuery,useCreateObservation} from './hooks/useObservations';
+import './i18n';
+import './styles/tokens.css';
+import './styles/print.css';
+const NAV=[{id:'dashboard',label:'لوحة التحكم',icon:'📊'},{id:'observations',label:'الملاحظات',icon:'📋'},{id:'ir',label:'طلبات المعلومات',icon:'📨'},{id:'reports',label:'التقارير',icon:'📄',children:[{id:'reports-weekly',label:'الأسبوعي',icon:'📅'},{id:'reports-monthly',label:'الشهري',icon:'🗓️'}]},{id:'settings',label:'الإعدادات',icon:'⚙️'}];
+function Shell(){
+const {activeView,setActiveView,sidebarCollapsed,toggleSidebar,setShortcutsHelpOpen,shortcutsHelpOpen}=useUIStore();
+const {user,logout}=useAuthStore();const {toggleTheme}=useTheme();const toast=useToast();
+const [wizOpen,setWizOpen]=useState(false);const createMut=useCreateObservation();
+useObservationsQuery('default');
+useKeyboardShortcuts([{key:'k',mod:true,handler:()=>toast.info('البحث الشامل قادم')},{key:'n',mod:true,handler:()=>setWizOpen(true)},{key:'d',mod:true,shift:true,handler:toggleTheme},{key:'?',shift:true,handler:()=>setShortcutsHelpOpen(true),allowInInput:false}]);
+const handleCreate=async(draft:any)=>{await createMut.mutateAsync({specialty:draft.specialty,title:draft.title,description:draft.description,location:draft.location,priority:draft.priority,status:'open',photos:draft.photos.map((f:File)=>URL.createObjectURL(f)),tags:[],dueDate:draft.dueDate});setWizOpen(false)};
+const bc=[{label:'الرئيسية',onClick:()=>setActiveView('dashboard')},{label:NAV.find(n=>n.id===activeView)?.label??activeView}];
+return <div style={{display:'flex',minHeight:'100vh'}}>
+<OfflineIndicator/>
+<Sidebar items={NAV} activeId={activeView} onNavigate={setActiveView} collapsed={sidebarCollapsed} onToggleCollapse={toggleSidebar}/>
+<div style={{flex:1,display:'flex',flexDirection:'column',minWidth:0}}>
+<header style={{height:56,padding:'0 20px',display:'flex',alignItems:'center',gap:12,background:'var(--bg-surface)',borderBottom:'1px solid var(--border-subtle)',position:'sticky',top:0,zIndex:20}}>
+<ProjectSwitcher/><div style={{flex:1}}/><Button variant="primary" size="sm" icon="+" onClick={()=>setWizOpen(true)}>ملاحظة جديدة</Button><ThemeToggle/><UserProfile user={user??{name:'مستخدم',email:'user@gem.com',role:'مدير'}} onLogout={logout} onSettings={()=>setActiveView('settings')}/>
+</header>
+<main style={{padding:24,flex:1}}>
+<Breadcrumbs items={bc}/>
+<PageTransition viewKey={activeView}>
+{activeView==='dashboard'&&<Dash/>}
+{activeView==='observations'&&<Obs/>}
+{(activeView==='reports-weekly'||activeView==='reports-monthly')&&<Rep/>}
+{(activeView==='ir'||activeView==='settings')&&<div style={{padding:40,textAlign:'center',color:'var(--text-tertiary)'}}>قيد التطوير...</div>}
+</PageTransition>
+</main>
+</div>
+<ObservationWizard open={wizOpen} onClose={()=>setWizOpen(false)} onSubmit={handleCreate}/>
+<ShortcutsHelpModal open={shortcutsHelpOpen} onClose={()=>setShortcutsHelpOpen(false)}/>
+</div>;
+}
+const Dash:React.FC=()=>{const d=[{label:'أسبوع 1',open:8,closed:3},{label:'أسبوع 2',open:12,closed:6},{label:'أسبوع 3',open:9,closed:10},{label:'أسبوع 4',open:6,closed:14}];return <div><h2 style={{marginBottom:16}}>لوحة التحكم</h2><ErrorBoundary><TrendChart data={d}/></ErrorBoundary></div>};
+const Obs:React.FC=()=>{const o=useObservationsStore(s=>s.observations);return <div><h2 style={{marginBottom:16}}>الملاحظات ({o.length})</h2><div style={{padding:40,textAlign:'center',color:'var(--text-tertiary)'}}>DataTable here</div></div>};
+const Rep:React.FC=()=>(<div><h2 style={{marginBottom:16}}>التقارير</h2><div style={{padding:40,textAlign:'center',color:'var(--text-tertiary)'}}>Share + Schedule + Templates</div></div>);
+export default function App(){
+useEffect(()=>{const on=()=>console.log('✅ online');const off=()=>console.log('⚠️ offline');window.addEventListener('online',on);window.addEventListener('offline',off);return()=>{window.removeEventListener('online',on);window.removeEventListener('offline',off)}},[]);
+return <ErrorBoundary onError={e=>console.error('Root',e)}><QueryProvider><ThemeProvider><ToastProvider defaultPosition="top-center"><ProjectProvider projects={[{id:'p1',name:'برج النيل',code:'NILE-01'},{id:'p2',name:'مجمع الأندلس',code:'AND-02'}]}><ButtonStyles/><Shell/></ProjectProvider></ToastProvider></ThemeProvider></QueryProvider></ErrorBoundary>;
+}
+</script>
+
+<script type="text/plain" data-path="src/tests/utils.test.ts" data-phase="12">
+import {describe,it,expect} from 'vitest';
+import {levenshtein,normalizeArabic,fuzzySearch} from '../lib/search';
+describe('levenshtein',()=>{it('returns 0 for identical',()=>expect(levenshtein('abc','abc')).toBe(0));it('counts single changes',()=>expect(levenshtein('kitten','sitting')).toBe(3));it('handles empty',()=>{expect(levenshtein('','abc')).toBe(3);expect(levenshtein('abc','')).toBe(3)})});
+describe('normalizeArabic',()=>{it('unifies alef',()=>{expect(normalizeArabic('أرضيات')).toBe(normalizeArabic('ارضيات'))});it('unifies maqsura',()=>expect(normalizeArabic('على')).toBe(normalizeArabic('علي')));it('removes tashkeel',()=>expect(normalizeArabic('كَتَبَ')).toBe('كتب'));it('unifies teh marbuta',()=>expect(normalizeArabic('ملاحظة')).toBe(normalizeArabic('ملاحظه')))});
+describe('fuzzySearch',()=>{const items=[{id:'1',text:'تشقق في الجدار',data:1},{id:'2',text:'تسريب في السباكة',data:2},{id:'3',text:'عيب في الأرضيات',data:3}];it('exact substring',()=>expect(fuzzySearch('تشقق',items)[0].item).toBe(1));it('tolerant spelling',()=>expect(fuzzySearch('الارضيات',items).length).toBeGreaterThan(0));it('empty no match',()=>expect(fuzzySearch('xyz',items).length).toBe(0))});
+</script>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<!-- PHASE 13: MOBILE — DATABASE LAYER -->
+<!-- ═══════════════════════════════════════════════════════════ -->
+<script type="text/plain" data-path="gem-mobile/src/db/schema.ts" data-phase="13">
+import {appSchema,tableSchema} from '@nozbe/watermelondb';
+export const schema=appSchema({version:1,tables:[tableSchema({name:'observations',columns:[{name:'server_id',type:'string',isOptional:true,isIndexed:true},{name:'specialty',type:'string'},{name:'title',type:'string'},{name:'description',type:'string'},{name:'location',type:'string'},{name:'priority',type:'string'},{name:'status',type:'string',isIndexed:true},{name:'photos_json',type:'string'},{name:'tags_json',type:'string'},{name:'due_date',type:'number',isOptional:true},{name:'sync_status',type:'string',isIndexed:true},{name:'created_at',type:'number'},{name:'updated_at',type:'number'}]})]});
+export const migrations={migrations:[]};
+</script>
+
+<script type="text/plain" data-path="gem-mobile/src/db/models/Observation.ts" data-phase="13">
+import {Model} from '@nozbe/watermelondb';
+import {text,field,date} from '@nozbe/watermelondb/decorators';
+export type SyncStatus='pending'|'synced'|'conflict';
+export default class Observation extends Model{
+static table='observations';
+@text('server_id') serverId!:string|null;
+@text('specialty') specialty!:string;
+@text('title') title!:string;
+@text('description') description!:string;
+@text('location') location!:string;
+@text('priority') priority!:string;
+@text('status') status!:string;
+@text('photos_json') photosJson!:string;
+@text('tags_json') tagsJson!:string;
+@field('due_date') dueDate!:number|null;
+@text('sync_status') syncStatus!:SyncStatus;
+@date('created_at') createdAt!:Date;
+@date('updated_at') updatedAt!:Date;
+get photos():Array<{localPath:string;remoteUrl?:string}>{try{return JSON.parse(this.photosJson||'[]')}catch{return[]}}
+get tags():string[]{try{return JSON.parse(this.tagsJson||'[]')}catch{return[]}}
+}
+</script>
+
+<script type="text/plain" data-path="gem-mobile/src/db/database.ts" data-phase="13">
+import {Database} from '@nozbe/watermelondb';
+import SQLiteAdapter from '@nozbe/watermelondb/adapters/sqlite';
+import {schema,migrations} from './schema';
+import Observation from './models/Observation';
+const adapter=new SQLiteAdapter({schema,migrations,jsi:true,onSetUpError:(e)=>console.error('DB setup error',e)});
+export const database=new Database({adapter,modelClasses:[Observation]});
+</script>
+
+<script type="text/plain" data-path="gem-mobile/src/db/sync.ts" data-phase="13">
+import NetInfo from '@react-native-community/netinfo';
+import {database} from './database';
+import Observation from './models/Observation';
+import {Q} from '@nozbe/watermelondb';
+import {apiClient} from '../lib/api';
+const INTERVAL=15000;
+export type SyncListener=(s:{isSyncing:boolean;pendingCount:number;lastSyncAt:number|null;lastError:string|null})=>void;
+class SyncEngine{
+private listeners=new Set<SyncListener>();
+private timer:ReturnType<typeof setInterval>|null=null;
+private syncing=false;
+private lastSyncAt:number|null=null;
+private lastError:string|null=null;
+subscribe(fn:SyncListener){this.listeners.add(fn);this.notify();return()=>this.listeners.delete(fn)}
+private async notify(){const pending=await this.pendingCount();for(const fn of this.listeners){fn({isSyncing:this.syncing,pendingCount:pending,lastSyncAt:this.lastSyncAt,lastError:this.lastError})}}
+private async pendingCount():Promise<number>{const col=database.get<Observation>('observations');return col.query(Q.where('sync_status',Q.notEq('synced'))).fetchCount()}
+start(){if(this.timer)return;this.timer=setInterval(()=>this.tick(),INTERVAL);NetInfo.addEventListener(s=>{if(s.isConnected)this.tick()});this.tick()}
+stop(){if(this.timer)clearInterval(this.timer);this.timer=null}
+private async tick(){if(this.syncing)return;const s=await NetInfo.fetch();if(!s.isConnected){this.lastError='offline';this.notify();return}this.syncing=true;this.lastError=null;this.notify();try{await this.pushPending();await this.pullRemote();this.lastSyncAt=Date.now()}catch(e:any){this.lastError=e?.message??'sync-failed'}finally{this.syncing=false;this.notify()}}
+private async pushPending(){const col=database.get<Observation>('observations');const pending=await col.query(Q.where('sync_status','pending')).fetch();for(const obs of pending){try{const payload={specialty:obs.specialty,title:obs.title,description:obs.description,location:obs.location,priority:obs.priority,status:obs.status,tags:obs.tags,dueDate:obs.dueDate,photos:obs.photos.map(p=>p.remoteUrl).filter(Boolean)};const res=obs.serverId?await apiClient.update(obs.serverId,payload):await apiClient.create(payload);await database.write(async()=>{await obs.update(o=>{o.serverId=res.id;o.syncStatus='synced';o.updatedAt=new Date()})});for(const photo of obs.photos){if(!photo.remoteUrl){try{const url=await apiClient.uploadPhoto(res.id,photo.localPath);await database.write(async()=>{await obs.update(o=>{const n=o.photos.map(p=>p.localPath===photo.localPath?{...p,remoteUrl:url}:p);o.photosJson=JSON.stringify(n)})})}catch{}}}}catch(err:any){if(err?.status===409){await database.write(async()=>{await obs.update(o=>{o.syncStatus='conflict'})})}}}}
+private async pullRemote(){const last=this.lastSyncAt??0;const remote=await apiClient.listUpdatedSince(last);const col=database.get<Observation>('observations');for(const r of remote){const ex=await col.query(Q.where('server_id',r.id)).fetch();await database.write(async()=>{if(ex.length===0){await col.create(o=>{o.serverId=r.id;o.specialty=r.specialty;o.title=r.title;o.description=r.description;o.location=r.location;o.priority=r.priority;o.status=r.status;o.photosJson=JSON.stringify(r.photos?.map((u:string)=>({localPath:u,remoteUrl:u}))??[]);o.tagsJson=JSON.stringify(r.tags??[]);o.dueDate=r.dueDate??null;o.syncStatus='synced';o.createdAt=new Date(r.createdAt);o.updatedAt=new Date(r.updatedAt)})}else{const local=ex[0];if(local.syncStatus==='synced'&&r.updatedAt>last){await local.update(o=>{o.title=r.title;o.description=r.description;o.status=r.status;o.updatedAt=new Date(r.updatedAt)})}}})}}
+}
+export const syncEngine=new SyncEngine();
+</script>
+
+<!-- PHASE 14: MOBILE — LIBS -->
+<script type="text/plain" data-path="gem-mobile/src/lib/api.ts" data-phase="14">
+const BASE_URL=process.env.EXPO_PUBLIC_API_URL||'https://api.gem-app.com';
+async function req<T>(path:string,init?:RequestInit):Promise<T>{const r=await fetch(BASE_URL+path,{...init,headers:{'Content-Type':'application/json',...init?.headers}});if(!r.ok){const e:any=new Error('HTTP '+r.status);e.status=r.status;throw e}return r.json()}
+export const apiClient={
+create:(payload:any)=>req<{id:string}>(`/observations`,{method:'POST',body:JSON.stringify(payload)}),
+update:(id:string,payload:any)=>req<{id:string}>(`/observations/${id}`,{method:'PATCH',body:JSON.stringify(payload)}),
+uploadPhoto:async(id:string,localPath:string):Promise<string>{const fd=new FormData();fd.append('file',{uri:localPath,name:'photo.jpg',type:'image/jpeg'} as any);const r=await fetch(`${BASE_URL}/observations/${id}/photos`,{method:'POST',body:fd});const j=await r.json();return j.url},
+listUpdatedSince:(ts:number)=>req<any[]>(`/observations?updatedSince=${ts}`),
+transcribeVoice:(audioBase64:string)=>req<{transcript:string;title?:string;description?:string;location?:string;priority?:'low'|'medium'|'high'|'critical'}>(`/voice/transcribe`,{method:'POST',body:JSON.stringify({audio:audioBase64})}),
+};
+</script>
+
+<script type="text/plain" data-path="gem-mobile/src/lib/haptics.ts" data-phase="14">
+import * as Haptics from 'expo-haptics';
+import {Platform} from 'react-native';
+export const haptics={
+tap:()=>Platform.OS==='ios'?Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light):Haptics.selectionAsync(),
+medium:()=>Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium),
+heavy:()=>Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy),
+success:()=>Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success),
+warning:()=>Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning),
+error:()=>Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error),
+selection:()=>Haptics.selectionAsync(),
+};
+</script>
+
+<script type="text/plain" data-path="gem-mobile/src/lib/voice.ts" data-phase="14">
+import * as FileSystem from 'expo-file-system';
+import {apiClient} from './api';
+export interface VoiceResult{transcript:string;title?:string;description?:string;location?:string;priority?:'low'|'medium'|'high'|'critical'}
+export async function transcribeToObservation(audioUri:string):Promise<VoiceResult>{const base64=await FileSystem.readAsStringAsync(audioUri,{encoding:FileSystem.EncodingType.Base64});return apiClient.transcribeVoice(base64)}
+</script>
+
+<!-- PHASE 15: MOBILE — COMPONENTS -->
+<script type="text/plain" data-path="gem-mobile/src/components/QuickCreateFAB.tsx" data-phase="15">
+import React,{useState} from 'react';
+import {View,Text,Pressable,StyleSheet,Modal} from 'react-native';
+import Animated,{useSharedValue,useAnimatedStyle,withSpring,withTiming} from 'react-native-reanimated';
+import {haptics} from '../lib/haptics';
+interface Action{id:string;label:string;icon:string;color?:string;onPress:()=>void}
+interface Props{actions:Action[];bottom?:number}
+export const QuickCreateFAB:React.FC<Props>=({actions,bottom=88})=>{
+const [open,setOpen]=useState(false);const scale=useSharedValue(1);const rotation=useSharedValue(0);
+const fabStyle=useAnimatedStyle(()=>({transform:[{scale:scale.value},{rotate:`${rotation.value}deg`}]}));
+const toggle=()=>{haptics.medium();const n=!open;setOpen(n);scale.value=withSpring(.92,{stiffness:400,damping:15},()=>{scale.value=withSpring(1)});rotation.value=withSpring(n?45:0)};
+return <>
+<Animated.View style={[styles.fab,{bottom},fabStyle]}><Pressable onPress={toggle} style={styles.fabBtn} android_ripple={{color:'rgba(255,255,255,.3)',borderless:true}}><Text style={styles.fabIcon}>+</Text></Pressable></Animated.View>
+{open&&<Modal transparent visible animationType="fade" onRequestClose={toggle}><Pressable style={styles.backdrop} onPress={toggle}/><View style={[styles.actions,{bottom:bottom+80}]}>{actions.map((a,i)=><AB key={a.id} action={a} index={i} onPress={()=>{haptics.tap();toggle();a.onPress()}}/>)}</View></Modal>}
+</>;
+};
+const AB:React.FC<{action:Action;index:number;onPress:()=>void}>=({action,index,onPress})=>{const op=useSharedValue(0);const ty=useSharedValue(30);React.useEffect(()=>{setTimeout(()=>{op.value=withTiming(1,{duration:200});ty.value=withSpring(0)},{index*40} as any)},[]);const s=useAnimatedStyle(()=>({opacity:op.value,transform:[{translateY:ty.value}]}));return <Animated.View style={[styles.row,s]}><Text style={styles.lbl}>{action.label}</Text><Pressable onPress={onPress} style={[styles.ab,{backgroundColor:action.color??'#b47728'}]} android_ripple={{color:'rgba(255,255,255,.3)',borderless:true}}><Text style={styles.ai}>{action.icon}</Text></Pressable></Animated.View>};
+const styles=StyleSheet.create({
+fab:{position:'absolute',right:20,zIndex:100,elevation:8},
+fabBtn:{width:60,height:60,borderRadius:30,backgroundColor:'#b47728',alignItems:'center',justifyContent:'center',shadowColor:'#000',shadowOffset:{width:0,height:4},shadowOpacity:.3,shadowRadius:8},
+fabIcon:{color:'#fff',fontSize:32,fontWeight:'300',lineHeight:34},
+backdrop:{...StyleSheet.absoluteFillObject,backgroundColor:'rgba(0,0,0,.4)'},
+actions:{position:'absolute',right:20,alignItems:'flex-end',gap:12},
+row:{flexDirection:'row',alignItems:'center',gap:12},
+lbl:{color:'#fff',fontWeight:'700',fontSize:14,backgroundColor:'rgba(15,34,55,.9)',paddingHorizontal:12,paddingVertical:6,borderRadius:8},
+ab:{width:48,height:48,borderRadius:24,alignItems:'center',justifyContent:'center'},
+ai:{color:'#fff',fontSize:22},
+});
+</script>
+
+<script type="text/plain" data-path="gem-mobile/src/components/SwipeableTaskRow.tsx" data-phase="15">
+import React from 'react';
+import {View,Text,StyleSheet,Pressable} from 'react-native';
+import {Gesture,GestureDetector} from 'react-native-gesture-handler';
+import Animated,{useSharedValue,useAnimatedStyle,withSpring,runOnJS} from 'react-native-reanimated';
+import {haptics} from '../lib/haptics';
+interface Props{title:string;subtitle:string;status:'open'|'inProgress'|'closed';onStatusChange:(n:Props['status'])=>void;onPress:()=>void}
+const CYCLE:Props['status'][]=['open','inProgress','closed'];
+const M={open:{label:'مفتوحة',color:'#dc2626',bg:'#fee2e2',icon:'○'},inProgress:{label:'قيد التنفيذ',color:'#d97706',bg:'#fef3c7',icon:'◐'},closed:{label:'مغلقة',color:'#059669',bg:'#d1fae5',icon:'●'}};
+export const SwipeableTaskRow:React.FC<Props>=({title,subtitle,status,onStatusChange,onPress})=>{
+const tx=useSharedValue(0);const meta=M[status];
+const cycle=(dir:1|-1)=>{const i=CYCLE.indexOf(status);const n=(i+dir+CYCLE.length)%CYCLE.length;haptics.medium();onStatusChange(CYCLE[n])};
+const pan=Gesture.Pan().activeOffsetX([-30,30]).onUpdate(e=>{tx.value=e.translationX}).onEnd(e=>{if(e.translationX>70)runOnJS(cycle)(1);else if(e.translationX<-70)runOnJS(cycle)(-1);tx.value=withSpring(0,{stiffness:400,damping:25})});
+const as=useAnimatedStyle(()=>({transform:[{translateX:tx.value}]}));
+return <View style={styles.w}>
+<Animated.View style={[styles.row,as,{borderLeftColor:meta.color}]}>
+<GestureDetector gesture={pan}>
+<Pressable onPress={onPress} style={styles.content} android_ripple={{color:'#f0f4f8'}}>
+<View style={[styles.dot,{backgroundColor:meta.bg}]}><Text style={{color:meta.color,fontSize:16}}>{meta.icon}</Text></View>
+<View style={{flex:1}}><Text style={styles.title} numberOfLines={1}>{title}</Text><Text style={styles.sub} numberOfLines={1}>{subtitle}</Text></View>
+<View style={[styles.badge,{backgroundColor:meta.bg}]}><Text style={{color:meta.color,fontSize:11,fontWeight:'800'}}>{meta.label}</Text></View>
+</Pressable>
+</GestureDetector>
+</Animated.View>
+</View>;
+};
+const styles=StyleSheet.create({w:{marginHorizontal:16,marginVertical:4},row:{backgroundColor:'#fff',borderRadius:12,borderLeftWidth:4,shadowColor:'#000',shadowOffset:{width:0,height:1},shadowOpacity:.06,shadowRadius:4,elevation:1},content:{flexDirection:'row',alignItems:'center',padding:14,gap:12},dot:{width:36,height:36,borderRadius:18,alignItems:'center',justifyContent:'center'},title:{fontSize:15,fontWeight:'800',color:'#1e293b'},sub:{fontSize:12,color:'#94a3b8',marginTop:2},badge:{paddingHorizontal:8,paddingVertical:4,borderRadius:8}});
+</script>
+
+<script type="text/plain" data-path="gem-mobile/src/components/SyncStatusBar.tsx" data-phase="15">
+import React,{useEffect,useState} from 'react';
+import {View,Text,StyleSheet,Pressable} from 'react-native';
+import Animated,{FadeIn,FadeOut} from 'react-native-reanimated';
+import {syncEngine} from '../db/sync';
+import {haptics} from '../lib/haptics';
+export const SyncStatusBar:React.FC=()=>{
+const [s,setS]=useState({isSyncing:false,pendingCount:0,lastSyncAt:null as number|null,lastError:null as string|null});
+const [just,setJust]=useState(false);
+useEffect(()=>syncEngine.subscribe(setS),[]);
+useEffect(()=>{if(s.lastSyncAt&&!s.isSyncing&&s.pendingCount===0&&!s.lastError){setJust(true);haptics.success();const t=setTimeout(()=>setJust(false),2200);return()=>clearTimeout(t)}},[s.lastSyncAt,s.isSyncing,s.pendingCount,s.lastError]);
+const vis=s.isSyncing||s.pendingCount>0||!!s.lastError||just;if(!vis)return null;
+let text='',bg='#dbeafe',fg='#1e40af',icon='🔄';
+if(s.isSyncing){text='جارٍ المزامنة...'}
+else if(s.lastError&&s.lastError!=='offline'){text='تعذرت المزامنة — اضغط';bg='#fee2e2';fg='#991b1b';icon='⚠️'}
+else if(s.pendingCount>0){text=`${s.pendingCount} عملية معلقة`;bg='#fef3c7';fg='#92400e';icon='⏳'}
+else if(just){text='تمت المزامنة';bg='#d1fae5';fg='#065f46';icon='✅'}
+return <Animated.View entering={FadeIn} exiting={FadeOut} style={[styles.bar,{backgroundColor:bg}]}>
+<Pressable onPress={()=>{haptics.tap();if(s.lastError)syncEngine.start()}} style={styles.p} disabled={!s.lastError}><Text style={[styles.text,{color:fg}]}>{icon} {text}</Text></Pressable>
+</Animated.View>;
+};
+const styles=StyleSheet.create({bar:{paddingVertical:6,paddingHorizontal:16},p:{flexDirection:'row',justifyContent:'center',alignItems:'center'},text:{fontSize:12,fontWeight:'800'}});
+</script>
+
+<script type="text/plain" data-path="gem-mobile/src/components/PhotoAnnotator.tsx" data-phase="15">
+import React,{useState} from 'react';
+import {View,Text,Pressable,StyleSheet,Image} from 'react-native';
+import Svg,{Path} from 'react-native-svg';
+import {Gesture,GestureDetector} from 'react-native-gesture-handler';
+import * as Haptics from 'expo-haptics';
+interface Props{uri:string;onDone:(uri:string)=>void;onCancel:()=>void}
+export const PhotoAnnotator:React.FC<Props>=({uri,onDone,onCancel})=>{
+const [paths,setPaths]=useState<string[]>([]);const [cur,setCur]=useState('');const [color,setColor]=useState('#dc2626');
+const pan=Gesture.Pan().onBegin(e=>{setCur(`M ${e.x} ${e.y}`);Haptics.selectionAsync()}).onUpdate(e=>{setCur(p=>`${p} L ${e.x} ${e.y}`)}).onEnd(()=>{setPaths(p=>[...p,cur]);setCur('');Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)});
+const undo=()=>{Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);setPaths(p=>p.slice(0,-1))};
+return <View style={styles.container}>
+<View style={styles.canvas}><Image source={{uri}} style={StyleSheet.absoluteFill} resizeMode="contain"/><GestureDetector gesture={pan}><View style={StyleSheet.absoluteFill}><Svg style={StyleSheet.absoluteFill}>{paths.map((p,i)=><Path key={i} d={p} stroke={color} strokeWidth={4} fill="none" strokeLinecap="round"/>)}{cur?<Path d={cur} stroke={color} strokeWidth={4} fill="none" strokeLinecap="round"/>:null}</Svg></View></GestureDetector></View>
+<View style={styles.toolbar}>
+{['#dc2626','#2563eb','#059669','#f59e0b','#ffffff'].map(c=><Pressable key={c} onPress={()=>{setColor(c);Haptics.selectionAsync()}} style={[styles.cd,{backgroundColor:c,borderWidth:color===c?3:1,borderColor:color===c?'#fff':'#333'}]}/>)}
+<Pressable onPress={undo} style={styles.tb}><Text style={styles.tt}>↶</Text></Pressable>
+<Pressable onPress={onCancel} style={styles.tb}><Text style={styles.tt}>✕</Text></Pressable>
+<Pressable onPress={()=>onDone(uri)} style={[styles.tb,styles.done]}><Text style={[styles.tt,{color:'#fff'}]}>حفظ</Text></Pressable>
+</View>
+</View>;
+};
+const styles=StyleSheet.create({container:{flex:1,backgroundColor:'#000'},canvas:{flex:1},toolbar:{flexDirection:'row',alignItems:'center',gap:10,padding:12,backgroundColor:'#111'},cd:{width:30,height:30,borderRadius:15},tb:{width:40,height:40,borderRadius:20,backgroundColor:'#333',alignItems:'center',justifyContent:'center'},done:{backgroundColor:'#b47728',width:70},tt:{color:'#fff',fontSize:16,fontWeight:'800'}});
+</script>
+
+<script type="text/plain" data-path="gem-mobile/src/components/VoiceRecorder.tsx" data-phase="15">
+import React,{useState} from 'react';
+import {View,Text,Pressable,StyleSheet,ActivityIndicator} from 'react-native';
+import {Audio} from 'expo-av';
+import {haptics} from '../lib/haptics';
+import {transcribeToObservation,VoiceResult} from '../lib/voice';
+interface Props{onResult:(d:VoiceResult)=>void;onCancel:()=>void}
+export const VoiceRecorder:React.FC<Props>=({onResult,onCancel})=>{
+const [rec,setRec]=useState<Audio.Recording|null>(null);
+const [level,setLevel]=useState(0);
+const [proc,setProc]=useState(false);
+const [transcript,setTranscript]=useState('');
+const [result,setResult]=useState<VoiceResult|null>(null);
+const start=async()=>{const p=await Audio.requestPermissionsAsync();if(!p.granted)return;haptics.medium();await Audio.setAudioModeAsync({allowsRecordingIOS:true,playsInSilentModeIOS:true});const{recording}=await Audio.Recording.createAsync(Audio.RecordingOptionsPresets.HIGH_QUALITY,(st)=>{if(st.metering!==undefined){const l=Math.max(0,Math.min(1,(st.metering+160)/160));setLevel(l)}},100);setRec(recording)};
+const stop=async()=>{if(!rec)return;haptics.success();setProc(true);await rec.stopAndUnloadAsync();const uri=rec.getURI();setRec(null);setLevel(0);if(!uri){setProc(false);return}try{const r=await transcribeToObservation(uri);setTranscript(r.transcript);setResult(r);haptics.success()}catch{haptics.error()}finally{setProc(false)}};
+return <View style={styles.container}>
+<Text style={styles.title}>🎙️ تسجيل ملاحظة صوتية</Text>
+<Text style={styles.hint}>تحدث بشكل طبيعي — سنحوّل كلامك إلى حقول</Text>
+<View style={styles.viz}>{Array.from({length:24}).map((_,i)=>{const h=rec?10+Math.abs(Math.sin(Date.now()/200+i))*level*60:6;return <View key={i} style={[styles.bar,{height:h,backgroundColor:rec?'#dc2626':'#cbd5e1'}]}/>})}</View>
+{proc&&<View style={styles.proc}><ActivityIndicator color="#b47728"/><Text style={styles.pt}>جارٍ التحويل...</Text></View>}
+{result&&<View style={styles.res}><Text style={styles.rl}>النص:</Text><Text style={styles.rt}>{transcript}</Text>{result.title&&<Text style={styles.rf}>📌 {result.title}</Text>}{result.location&&<Text style={styles.rf}>📍 {result.location}</Text>}<View style={styles.ra}><Pressable onPress={onCancel} style={styles.sb}><Text>إلغاء</Text></Pressable><Pressable onPress={()=>{haptics.tap();onResult(result)}} style={styles.pb}><Text style={{color:'#fff',fontWeight:'800'}}>استخدام</Text></Pressable></View></View>}
+{!result&&<Pressable onPressIn={rec?undefined:start} onPressOut={rec?stop:undefined} style={[styles.rb,rec&&styles.rba]}><Text style={styles.ri}>{rec?'⏹':'🎤'}</Text></Pressable>}
+{!rec&&!result&&!proc&&<Pressable onPress={onCancel} style={{marginTop:16}}><Text style={{color:'#94a3b8'}}>إلغاء</Text></Pressable>}
+</View>;
+};
+const styles=StyleSheet.create({container:{flex:1,padding:24,alignItems:'center',justifyContent:'center',backgroundColor:'#fff'},title:{fontSize:20,fontWeight:'900',color:'#0f2237',marginBottom:8},hint:{fontSize:13,color:'#94a3b8',textAlign:'center',marginBottom:24},viz:{flexDirection:'row',alignItems:'center',gap:3,height:80,marginBottom:24},bar:{width:4,borderRadius:2},rb:{width:88,height:88,borderRadius:44,backgroundColor:'#b47728',alignItems:'center',justifyContent:'center',shadowColor:'#b47728',shadowOffset:{width:0,height:4},shadowOpacity:.4,shadowRadius:8},rba:{backgroundColor:'#dc2626'},ri:{fontSize:36,color:'#fff'},proc:{alignItems:'center',gap:8,marginBottom:16},pt:{fontSize:13,color:'#64748b',fontWeight:'600'},res:{width:'100%',backgroundColor:'#f8fafc',borderRadius:14,padding:16,marginBottom:16,gap:6},rl:{fontSize:11,color:'#94a3b8',fontWeight:'800'},rt:{fontSize:14,color:'#1e293b',marginBottom:8},rf:{fontSize:13,color:'#334155',fontWeight:'700'},ra:{flexDirection:'row',gap:10,marginTop:12},pb:{flex:1,backgroundColor:'#b47728',padding:12,borderRadius:10,alignItems:'center'},sb:{flex:1,backgroundColor:'#e2e8f0',padding:12,borderRadius:10,alignItems:'center'}});
+</script>
+
+<script type="text/plain" data-path="gem-mobile/src/components/StateView.tsx" data-phase="15">
+import React from 'react';
+import {View,Text,ActivityIndicator,StyleSheet,Pressable} from 'react-native';
+export type ViewState='loading'|'empty-first'|'empty-filtered'|'error'|'offline'|'success';
+interface Props{state:ViewState;onRetry?:()=>void;onClearFilters?:()=>void;onCreate?:()=>void;children?:React.ReactNode}
+export const StateView:React.FC<Props>=({state,onRetry,onClearFilters,onCreate,children})=>{
+if(state==='success')return <>{children}</>;
+return <View style={styles.c}><>
+{state==='loading'&&<><ActivityIndicator size="large" color="#b47728"/><Text style={styles.m}>جارٍ التحميل...</Text></>}
+{state==='empty-first'&&<><Text style={styles.e}>📋</Text><Text style={styles.t}>لا توجد ملاحظات بعد</Text><Text style={styles.m}>ستظهر هنا الملاحظات التي تنشئها</Text>{onCreate&&<Pressable onPress={onCreate} style={styles.pb}><Text style={styles.pbt}>+ إنشاء أول ملاحظة</Text></Pressable>}</>}
+{state==='empty-filtered'&&<><Text style={styles.e}>🔍</Text><Text style={styles.t}>لا نتائج</Text><Text style={styles.m}>جرّب مسح الفلاتر</Text>{onClearFilters&&<Pressable onPress={onClearFilters} style={styles.sb}><Text>مسح</Text></Pressable>}</>}
+{state==='error'&&<><Text style={styles.e}>⚠️</Text><Text style={styles.t}>تعذر التحميل</Text>{onRetry&&<Pressable onPress={onRetry} style={styles.pb}><Text style={styles.pbt}>إعادة المحاولة</Text></Pressable>}</>}
+{state==='offline'&&<><Text style={styles.e}>📡</Text><Text style={styles.t}>أنت غير متصل</Text><Text style={styles.m}>يمكنك إنشاء ملاحظات وستُزامَن تلقائياً</Text></>}
+</></View>;
+};
+const styles=StyleSheet.create({c:{flex:1,alignItems:'center',justifyContent:'center',padding:32,gap:8},e:{fontSize:48,marginBottom:8},t:{fontSize:18,fontWeight:'900',color:'#0f2237',textAlign:'center'},m:{fontSize:13,color:'#94a3b8',textAlign:'center',maxWidth:300},pb:{marginTop:16,backgroundColor:'#b47728',paddingHorizontal:24,paddingVertical:12,borderRadius:10},pbt:{color:'#fff',fontWeight:'800'},sb:{marginTop:16,backgroundColor:'#e2e8f0',paddingHorizontal:24,paddingVertical:12,borderRadius:10}});
+</script>
+
+<!-- PHASE 16: MOBILE — SCREENS & ROOT -->
+<script type="text/plain" data-path="gem-mobile/App.tsx" data-phase="16">
+import React,{useEffect} from 'react';
+import {GestureHandlerRootView} from 'react-native-gesture-handler';
+import {QueryClient,QueryClientProvider} from '@tanstack/react-query';
+import {SafeAreaProvider} from 'react-native-safe-area-context';
+import {StatusBar} from 'expo-status-bar';
+import {syncEngine} from './src/db/sync';
+import {RootNavigator} from './src/screens/RootNavigator';
+import {SyncStatusBar} from './src/components/SyncStatusBar';
+const qc=new QueryClient({defaultOptions:{queries:{staleTime:30000,retry:2},mutations:{retry:1,networkMode:'offlineFirst'}}});
+export default function App(){
+useEffect(()=>{syncEngine.start();return()=>syncEngine.stop()},[]);
+return <GestureHandlerRootView style={{flex:1}}><SafeAreaProvider><QueryClientProvider client={qc}><StatusBar style="light"/><SyncStatusBar/><RootNavigator/></QueryClientProvider></SafeAreaProvider></GestureHandlerRootView>;
+}
+</script>
+
+<script type="text/plain" data-path="gem-mobile/src/screens/RootNavigator.tsx" data-phase="16">
+import React,{useState} from 'react';
+import {View,Text,StyleSheet,Pressable} from 'react-native';
+import {HomeScreen} from './HomeScreen';
+import {ObservationsScreen} from './ObservationsScreen';
+import {NewObservationScreen} from './NewObservationScreen';
+import {SettingsScreen} from './SettingsScreen';
+import {QuickCreateFAB} from '../components/QuickCreateFAB';
+type Tab='home'|'obs'|'new'|'settings';
+const TABS:{id:Tab;label:string;icon:string}[]=[{id:'home',label:'الرئيسية',icon:'🏠'},{id:'obs',label:'الملاحظات',icon:'📋'},{id:'new',label:'جديد',icon:'➕'},{id:'settings',label:'الإعدادات',icon:'⚙️'}];
+export const RootNavigator:React.FC=()=>{
+const [tab,setTab]=useState<Tab>('home');
+return <View style={{flex:1}}>
+<View style={{flex:1}}>
+{tab==='home'&&<HomeScreen/>}
+{tab==='obs'&&<ObservationsScreen/>}
+{tab==='new'&&<NewObservationScreen/>}
+{tab==='settings'&&<SettingsScreen/>}
+</View>
+<View style={styles.tabBar}>{TABS.map(t=><Pressable key={t.id} onPress={()=>setTab(t.id)} style={styles.tab}><Text style={[styles.ico,{opacity:tab===t.id?1:.5}]}>{t.icon}</Text><Text style={[styles.lbl,{color:tab===t.id?'#b47728':'#94a3b8'}]}>{t.label}</Text></Pressable>)}</View>
+</View>;
+};
+const styles=StyleSheet.create({tabBar:{flexDirection:'row',borderTopWidth:1,borderTopColor:'#e2e8f0',backgroundColor:'#fff',paddingBottom:20,paddingTop:8},tab:{flex:1,alignItems:'center',gap:2},ico:{fontSize:22},lbl:{fontSize:10,fontWeight:'700'}});
+</script>
+
+<script type="text/plain" data-path="gem-mobile/src/screens/HomeScreen.tsx" data-phase="16">
+import React from 'react';
+import {ScrollView,View,Text,StyleSheet} from 'react-native';
+import {StateView} from '../components/StateView';
+export const HomeScreen:React.FC=()=>(
+<ScrollView style={{flex:1,backgroundColor:'#f0f4f8'}}>
+<View style={styles.header}><Text style={styles.h1}>🏗️ GEM</Text><Text style={styles.h2}>لوحة التحكم</Text></View>
+<View style={styles.card}><Text style={styles.ct}>ملاحظات هذا الأسبوع</Text><Text style={styles.cn}>24</Text></View>
+<View style={styles.card}><Text style={styles.ct}>قيد التنفيذ</Text><Text style={[styles.cn,{color:'#d97706'}]}>8</Text></View>
+<View style={styles.card}><Text style={styles.ct}>مغلقة</Text><Text style={[styles.cn,{color:'#059669'}]}>16</Text></View>
+</ScrollView>
+);
+const styles=StyleSheet.create({header:{padding:20,backgroundColor:'#0f2237'},h1:{fontSize:24,fontWeight:'900',color:'#f0c060'},h2:{fontSize:14,color:'#94a3b8',marginTop:4},card:{margin:16,marginBottom:0,backgroundColor:'#fff',padding:16,borderRadius:12,flexDirection:'row',justifyContent:'space-between',alignItems:'center',shadowColor:'#000',shadowOffset:{width:0,height:1},shadowOpacity:.06,shadowRadius:4,elevation:1},ct:{fontSize:14,fontWeight:'700',color:'#1e293b'},cn:{fontSize:28,fontWeight:'900',color:'#0f2237'}});
+</script>
+
+<script type="text/plain" data-path="gem-mobile/src/screens/ObservationsScreen.tsx" data-phase="16">
+import React from 'react';
+import {View,FlatList,Text,StyleSheet} from 'react-native';
+import {StateView} from '../components/StateView';
+import {SwipeableTaskRow} from '../components/SwipeableTaskRow';
+import {QuickCreateFAB} from '../components/QuickCreateFAB';
+const DEMO=[{id:'1',title:'تشقق في الجدار الشمالي',sub:'الدور الثالث - محور A',status:'open' as const},{id:'2',title:'تسريب في السباكة',sub:'الحمام - الدور الأول',status:'inProgress' as const},{id:'3',title:'عيب في الأرضيات',sub:'الردهة الرئيسية',status:'closed' as const}];
+export const ObservationsScreen:React.FC=()=>{
+const [list,setList]=React.useState(DEMO);
+const change=(id:string,s:any)=>setList(l=>l.map(o=>o.id===id?{...o,status:s}:o));
+return <View style={{flex:1,backgroundColor:'#f0f4f8'}}>
+<View style={styles.header}><Text style={styles.title}>الملاحظات ({list.length})</Text></View>
+{list.length===0?<StateView state="empty-first"/>:<FlatList data={list} keyExtractor={i=>i.id} renderItem={({item})=><SwipeableTaskRow title={item.title} subtitle={item.sub} status={item.status} onStatusChange={s=>change(item.id,s)} onPress={()=>{}}/>} contentContainerStyle={{paddingVertical:8,paddingBottom:120}}/>}
+<QuickCreateFAB actions={[{id:'new',label:'ملاحظة جديدة',icon:'📋',onPress:()=>{}},{id:'photo',label:'التقاط صورة',icon:'📷',color:'#2563eb',onPress:()=>{}},{id:'voice',label:'ملاحظة صوتية',icon:'🎙️',color:'#dc2626',onPress:()=>{}}]}/>
+</View>;
+};
+const styles=StyleSheet.create({header:{padding:16,backgroundColor:'#fff',borderBottomWidth:1,borderBottomColor:'#e2e8f0'},title:{fontSize:18,fontWeight:'900',color:'#0f2237'}});
+</script>
+
+<script type="text/plain" data-path="gem-mobile/src/screens/NewObservationScreen.tsx" data-phase="16">
+import React from 'react';
+import {View,Text,StyleSheet} from 'react-native';
+export const NewObservationScreen:React.FC=()=>(
+<View style={styles.c}><Text style={styles.i}>📋</Text><Text style={styles.t}>ملاحظة جديدة</Text><Text style={styles.h}>هذه الشاشة تعرض ObservationWizard — انسخ منطقها من ملف الويب وادمجه</Text></View>
+);
+const styles=StyleSheet.create({c:{flex:1,alignItems:'center',justifyContent:'center',padding:32,gap:8},i:{fontSize:48},t:{fontSize:18,fontWeight:'900',color:'#0f2237'},h:{fontSize:12,color:'#94a3b8',textAlign:'center'}});
+</script>
+
+<script type="text/plain" data-path="gem-mobile/src/screens/SettingsScreen.tsx" data-phase="16">
+import React from 'react';
+import {ScrollView,View,Text,StyleSheet} from 'react-native';
+export const SettingsScreen:React.FC=()=>(
+<ScrollView style={{flex:1,backgroundColor:'#f0f4f8'}}>
+<View style={styles.header}><Text style={styles.title}>الإعدادات</Text></View>
+{['المزامنة التلقائية','الوضع الداكن','اللغة','حول'].map(s=><View key={s} style={styles.row}><Text style={styles.lbl}>{s}</Text><Text style={styles.val}>›</Text></View>)}
+</ScrollView>
+);
+const styles=StyleSheet.create({header:{padding:16,backgroundColor:'#fff',borderBottomWidth:1,borderBottomColor:'#e2e8f0'},title:{fontSize:18,fontWeight:'900',color:'#0f2237'},row:{flexDirection:'row',justifyContent:'space-between',alignItems:'center',padding:16,backgroundColor:'#fff',marginTop:1,borderBottomWidth:1,borderBottomColor:'#e2e8f0'},lbl:{fontSize:14,color:'#1e293b',fontWeight:'600'},val:{fontSize:20,color:'#94a3b8'}});
+</script>
+
+<script type="text/plain" data-path="gem-mobile/package.json" data-phase="16">
+{"name":"gem-mobile","version":"1.0.0","main":"node_modules/expo/AppEntry.js","scripts":{"start":"expo start","android":"expo run:android","ios":"expo run:ios"},"dependencies":{"expo":"~52.0.0","expo-camera":"~16.0.0","expo-image-picker":"~16.0.0","expo-av":"~15.0.0","expo-haptics":"~14.0.0","expo-file-system":"~18.0.0","expo-secure-store":"~14.0.0","expo-status-bar":"~2.0.0","react":"18.3.1","react-native":"0.76.5","react-native-gesture-handler":"~2.20.0","react-native-reanimated":"~3.16.0","react-native-safe-area-context":"4.12.0","react-native-screens":"~4.4.0","react-native-svg":"15.8.0","@react-native-community/netinfo":"11.4.1","@nozbe/watermelondb":"^0.27.1","@tanstack/react-query":"^5.62.0","zustand":"^5.0.0","@react-native-async-storage/async-storage":"2.1.0","react-native-mmkv":"^3.1.0"},"devDependencies":{"@babel/core":"^7.25.0","@types/react":"~18.3.0","typescript":"~5.3.0"}}
+</script>
+
+<script type="text/plain" data-path="gem-mobile/app.json" data-phase="16">
+{"expo":{"name":"GEM","slug":"gem-mobile","version":"1.0.0","orientation":"portrait","icon":"./assets/icon.png","userInterfaceStyle":"automatic","splash":{"image":"./assets/splash.png","resizeMode":"contain","backgroundColor":"#0f2237"},"ios":{"supportsTablet":true,"bundleIdentifier":"com.gem.mobile"},"android":{"package":"com.gem.mobile","adaptiveIcon":{"foregroundImage":"./assets/adaptive-icon.png","backgroundColor":"#0f2237"}},"plugins":["expo-camera",["expo-image-picker",{"photosPermission":"التطبيق يحتاج للوصول للصور لرفع ملاحظات المشروع"}],"expo-av",{"microphonePermission":"التطبيق يحتاج الميكروفون لتسجيل الملاحظات الصوتية"}]}}
+</script>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<!-- PHASE 17: WEB IMPROVEMENTS (NEW) -->
+<!-- ═══════════════════════════════════════════════════════════ -->
+<script type="text/plain" data-path="src/components/ui/AccessibleButton.tsx" data-phase="17">
+import React,{forwardRef,useState} from 'react';
+import {motion} from 'motion/react';
+type Variant='primary'|'secondary'|'ghost'|'danger';type Size='sm'|'md'|'lg';
+interface Props extends Omit<React.ButtonHTMLAttributes<HTMLButtonElement>,'onAnimationStart'|'onDragStart'|'onDragEnd'|'onDrag'>{variant?:Variant;size?:Size;loading?:boolean;disabledReason?:string;iconOnly?:boolean;icon?:React.ReactNode;children?:React.ReactNode}
+const V:Record<Variant,React.CSSProperties>={primary:{background:'linear-gradient(135deg,var(--gem-gold),var(--gem-gold-dark))',color:'#fff',border:'1px solid var(--gem-gold-dark)'},secondary:{background:'var(--bg-surface)',color:'var(--text-primary)',border:'1px solid var(--border-default)'},ghost:{background:'transparent',color:'var(--text-secondary)',border:'1px solid transparent'},danger:{background:'var(--color-danger)',color:'#fff',border:'1px solid #991b1b'}};
+const S:Record<Size,{h:number;px:number;fs:string}>={sm:{h:32,px:12,fs:'var(--fs-xs)'},md:{h:40,px:18,fs:'var(--fs-sm)'},lg:{h:48,px:24,fs:'var(--fs-md)'}};
+export const AccessibleButton=forwardRef<HTMLButtonElement,Props>(({variant='primary',size='md',loading,disabled,disabledReason,iconOnly,icon,children,onClick,style,...rest},ref)=>{
+const [ripples,setRipples]=useState<{id:number;x:number;y:number}[]>([]);
+const isDisabled=disabled||loading;const s=S[size];
+const handleClick=(e:React.MouseEvent<HTMLButtonElement>)=>{if(isDisabled)return;const rect=e.currentTarget.getBoundingClientRect();const id=Date.now();setRipples(p=>[...p,{id,x:e.clientX-rect.left,y:e.clientY-rect.top}]);setTimeout(()=>setRipples(p=>p.filter(r=>r.id!==id)),600);onClick?.(e)};
+const button=<motion.button ref={ref} type="button" onClick={handleClick} disabled={isDisabled} aria-busy={loading||undefined} aria-disabled={isDisabled||undefined} aria-label={iconOnly?(rest['aria-label'] as string):undefined} whileHover={isDisabled?undefined:{y:-1}} whileTap={isDisabled?undefined:{scale:.97}} transition={{type:'spring',stiffness:400,damping:25}} style={{position:'relative',overflow:'hidden',display:'inline-flex',alignItems:'center',justifyContent:'center',gap:8,height:s.h,padding:iconOnly?0:`0 ${s.px}px`,width:iconOnly?s.h:undefined,borderRadius:'var(--radius-md)',fontSize:s.fs,fontWeight:800,fontFamily:'inherit',cursor:isDisabled?'not-allowed':'pointer',opacity:isDisabled?.55:1,transition:'opacity 150ms ease',userSelect:'none',whiteSpace:'nowrap',...V[variant],...style}} {...rest}>
+{ripples.map(r=><span key={r.id} aria-hidden style={{position:'absolute',left:r.x,top:r.y,width:20,height:20,borderRadius:'50%',background:'rgba(255,255,255,.45)',pointerEvents:'none',transform:'translate(-50%,-50%)',animation:'gem-ripple 600ms cubic-bezier(.16,1,.3,1) forwards'}}/>)}
+{loading&&<span aria-hidden style={{width:14,height:14,borderRadius:'50%',border:'2px solid currentColor',borderTopColor:'transparent',animation:'gem-spin 700ms linear infinite'}}/>}
+{!loading&&icon}{!iconOnly&&children}
+<style>{`@keyframes gem-ripple{to{transform:translate(-50%,-50%) scale(8);opacity:0}}@keyframes gem-spin{to{transform:rotate(360deg)}}`}</style>
+</motion.button>;
+if(isDisabled&&disabledReason)return <span title={disabledReason} style={{display:'inline-flex'}}>{button}</span>;
+return button;
+});
+AccessibleButton.displayName='AccessibleButton';
+</script>
+
+<script type="text/plain" data-path="src/hooks/usePersistentDraft.ts" data-phase="17">
+import {useEffect,useRef,useCallback} from 'react';
+const PREFIX='gem:draft:';
+export function usePersistentDraft<T extends object>(key:string,value:T,setValue:(v:T)=>void,options:{debounceMs?:number}={}){
+const{debounceMs=300}=options;
+const timer=useRef<ReturnType<typeof setTimeout>|null>(null);
+const restored=useRef(false);
+useEffect(()=>{if(restored.current)return;restored.current=true;try{const raw=localStorage.getItem(PREFIX+key);if(raw){const parsed=JSON.parse(raw);if(parsed&&typeof parsed==='object')setValue({...value,...parsed})}}catch{}},[key]);
+useEffect(()=>{if(!restored.current)return;if(timer.current)clearTimeout(timer.current);timer.current=setTimeout(()=>{try{localStorage.setItem(PREFIX+key,JSON.stringify(value))}catch{}},debounceMs);return()=>{if(timer.current)clearTimeout(timer.current)}},[key,value,debounceMs]);
+const clear=useCallback(()=>{localStorage.removeItem(PREFIX+key)},[key]);
+return{clear};
+}
+</script>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<!-- RENDER LOGIC -->
+<!-- ═══════════════════════════════════════════════════════════ -->
+<script>
+(function(){
+const PHASES={
+1:{t:'الأساسيات الحرجة',d:'ألوان، وضع داكن، زر موحد، إشعارات',c:'#dc2626'},
+2:{t:'التنقل والهيكل',d:'Sidebar، breadcrumbs، اختصارات',c:'#d97706'},
+3:{t:'النماذج',d:'Wizard، وسوم، عداد أحرف، مسودات',c:'#d97706'},
+4:{t:'الجداول',d:'فرز، ترقيم، virtual، skeletons',c:'#2563eb'},
+5:{t:'الحالة والبحث',d:'Zustand، React Query، بحث Fuzzy',c:'#2563eb'},
+6:{t:'الموبايل (ويب)',d:'كاميرا، Swipe، Pinch، صوت',c:'#2563eb'},
+7:{t:'التقارير',d:'Trend، QR، مشاركة، جدولة',c:'#7c3aed'},
+8:{t:'أدوات مساعدة',d:'تعليقات، offline، error boundary',c:'#7c3aed'},
+9:{t:'i18n',d:'react-i18next كامل',c:'#7c3aed'},
+10:{t:'الخادم',d:'Firebase Functions',c:'#7c3aed'},
+11:{t:'Context',d:'مشاريع، React Query',c:'#7c3aed'},
+12:{t:'التجميع',d:'App.tsx + اختبارات',c:'#7c3aed'},
+13:{t:'📱 موبايل — قاعدة البيانات',d:'WatermelonDB + Sync Engine',c:'#059669'},
+14:{t:'📱 موبايل — المكتبات',d:'Haptics, Voice, API Client',c:'#059669'},
+15:{t:'📱 موبايل — المكونات',d:'FAB, Swipe, SyncBar, Annotator',c:'#059669'},
+16:{t:'📱 موبايل — الشاشات',d:'App.tsx + Root + Screens + configs',c:'#059669'},
+17:{t:'🚀 تحسينات الويب الجديدة',d:'AccessibleButton + Persistent Draft',c:'#10b981'},
+};
+const scripts=Array.from(document.querySelectorAll('script[type="text/plain"]'));
+const files=scripts.map((s,i)=>({idx:i,path:s.dataset.path||'',phase:parseInt(s.dataset.phase||'1'),code:s.textContent.replace(/^\n/,'').replace(/\n\s*$/,'\n'),lang:(s.dataset.path||'').split('.').pop().toLowerCase()}));
+document.getElementById('s-files').textContent=files.length;
+const toc=document.getElementById('toc');
+Object.keys(PHASES).forEach(p=>{const a=document.createElement('a');a.href='#phase-'+p;a.textContent=p+'. '+PHASES[p].t;toc.appendChild(a)});
+const content=document.getElementById('content');
+const grouped={};files.forEach(f=>{(grouped[f.phase]||=[]).push(f)});
+Object.keys(grouped).sort((a,b)=>+a-+b).forEach(p=>{
+const info=PHASES[p];if(!info)return;const fl=grouped[p];
+const sec=document.createElement('section');sec.className='phase';sec.id='phase-'+p;
+const h=document.createElement('div');h.className='phase-h';
+h.innerHTML='<div class="phase-num" style="background:linear-gradient(135deg,'+info.c+','+info.c+'cc)">'+p+'</div><div class="phase-t"><div class="phase-title">'+info.t+'</div><div class="phase-desc">'+info.d+'</div></div><div class="phase-cnt">'+fl.length+' ملف</div>';
+sec.appendChild(h);
+fl.forEach(f=>{
+const c=document.createElement('article');c.className='card';
+const lc='lang-'+(f.lang==='tsx'?'tsx':f.lang==='ts'?'ts':f.lang==='css'?'css':f.lang==='json'?'json':'md');
+const head=document.createElement('div');head.className='card-h';
+head.innerHTML='<div style="display:flex;align-items:center;gap:6px;min-width:0"><span class="lang '+lc+'">'+f.lang.toUpperCase()+'</span><span class="path">'+f.path+'</span></div><button class="copy-btn" data-idx="'+f.idx+'">📋 نسخ</button>';
+c.appendChild(head);
+const pre=document.createElement('pre');pre.className='code';const code=document.createElement('code');code.textContent=f.code;pre.appendChild(code);c.appendChild(pre);
+sec.appendChild(c);
+});
+content.appendChild(sec);
+});
+document.querySelectorAll('.copy-btn').forEach(b=>{
+b.addEventListener('click',()=>{
+const i=parseInt(b.dataset.idx);const f=files[i];
+navigator.clipboard.writeText(f.code).then(()=>{b.textContent='✅ تم';b.classList.add('copied');showToast('✅ '+f.path);setTimeout(()=>{b.textContent='📋 نسخ';b.classList.remove('copied')},1500)}).catch(()=>showToast('❌ فشل',true));
+});
+});
+window.copyAll=function(){
+const txt=files.map(f=>'\n\n/* ============================================ */\n/* FILE: '+f.path+' */\n/* ============================================ */\n\n'+f.code).join('');
+navigator.clipboard.writeText(txt).then(()=>showToast('✅ تم نسخ '+files.length+' ملف')).catch(()=>showToast('❌ فشل النسخ',true));
+};
+let tt;
+function showToast(m,err){const t=document.getElementById('toast');t.textContent=m;t.classList.toggle('error',!!err);t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),2000)}
+})();
+</script>
+</body>
+</html>

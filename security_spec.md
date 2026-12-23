@@ -22,5 +22,8 @@
 8. **Update-Gap / Type Poisoning**: Updating `pinX` on an observation to `"bad-string"` or `999.0` (> 100).
 9. **Immutable Field Tampering**: Attempting to update `createdAt` or `ownerId` on an existing observation.
 10. **Client-Forged Timestamp**: Setting `createdAt` or `updatedAt` to a past timestamp instead of `request.time`.
-11. **Unbounded Array / Media Bomb**: Creating an observation with `photoMediaIds` having 20 elements or `CloudMediaChunk.dataUrl` > 650,000 bytes.
+11. **Unbounded Array / Media Bomb**: Creating an observation with `photoMediaIds` having 20 elements or `CloudMediaChunk.dataUrl` > 650,000 bytes or `mediaMetadata.sizeBytes` > 15MB.
 12. **Blanket Query Scraping**: Querying `/users` top-level collection or querying subcollection where `resource.data.ownerId != request.auth.uid`.
+13. **Revision Downgrade / Stale Overwrite**: Updating an observation with `revision != existing().revision + 1` or `baseRevision != existing().revision` (must fail with `PERMISSION_DENIED` or `CONFLICT`).
+14. **Unauthorized Publish / Approval Escalation**: Team member with `site_engineer` or `viewer` role attempting to write `workState: 'published'` / `'verified'` or `approvalState: 'approved'`.
+

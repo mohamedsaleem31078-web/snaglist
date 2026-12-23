@@ -93,6 +93,14 @@
           "minLength": 1,
           "maxLength": 64
         },
+        "subDiscipline": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "targetModule": {
+          "type": "string",
+          "enum": ["snaglist", "photo_report", "ir", "gallery"]
+        },
         "title": {
           "type": "string",
           "minLength": 1,
@@ -131,6 +139,18 @@
           "type": "string",
           "maxLength": 200
         },
+        "assignedTo": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "dueDate": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "reviewStage": {
+          "type": "string",
+          "enum": ["open", "contractor_fixed", "consultant_verified", "closed"]
+        },
         "inspectorName": {
           "type": "string",
           "maxLength": 200
@@ -141,7 +161,11 @@
         },
         "photoMediaIds": {
           "type": "array",
-          "description": "Bounded list (max 8) of CloudMediaChunk IDs attached to this observation"
+          "description": "Bounded list (max 8) of CloudMediaChunk IDs (Before photos) attached to this observation"
+        },
+        "afterPhotoMediaIds": {
+          "type": "array",
+          "description": "Bounded list (max 8) of CloudMediaChunk IDs (After closure photos) attached to this observation"
         },
         "clientCreatedAt": {
           "type": "string",
@@ -150,6 +174,48 @@
         "clientUpdatedAt": {
           "type": "string",
           "maxLength": 40
+        },
+        "closedAt": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "clientOperationId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "revision": {
+          "type": "integer",
+          "description": "Optimistic concurrency revision number"
+        },
+        "baseRevision": {
+          "type": "integer",
+          "description": "Base revision from which this update was derived"
+        },
+        "workState": {
+          "type": "string",
+          "enum": ["draft", "in_progress", "submitted", "published", "returned", "completed", "verified", "reopened", "disputed"]
+        },
+        "syncState": {
+          "type": "string",
+          "enum": ["local_only", "queued", "syncing", "synced", "failed", "conflict"]
+        },
+        "approvalState": {
+          "type": "string",
+          "enum": ["not_required", "pending", "approved", "rejected"]
+        },
+        "gpsCoords": {
+          "type": "object",
+          "properties": {
+            "lat": { "type": "number" },
+            "lng": { "type": "number" },
+            "accuracy": { "type": "number" },
+            "capturedAt": { "type": "string", "maxLength": 40 }
+          },
+          "required": ["lat", "lng"]
+        },
+        "customFields": {
+          "type": "object",
+          "description": "Bounded map (max 20 keys) of dynamic user/AI-defined custom column values"
         },
         "createdAt": {
           "type": "string",
@@ -212,6 +278,14 @@
         "disciplineId": {
           "type": "string",
           "maxLength": 64
+        },
+        "subDiscipline": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "targetModule": {
+          "type": "string",
+          "enum": ["snaglist", "photo_report", "ir", "gallery"]
         },
         "caption": {
           "type": "string",
@@ -288,6 +362,193 @@
         }
       },
       "required": ["id", "ownerId", "mimeType", "dataUrl", "createdAt"]
+    },
+    "CloudMediaMetadata": {
+      "title": "CloudMediaMetadata",
+      "description": "Firebase Storage attachment metadata & lightweight thumbnail index linked to an observation.",
+      "type": "object",
+      "properties": {
+        "mediaId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "storagePath": { "type": "string", "maxLength": 500 },
+        "downloadUrl": { "type": "string", "maxLength": 1200 },
+        "thumbnailDataUrl": { "type": "string", "maxLength": 120000 },
+        "mimeType": { "type": "string", "enum": ["image/jpeg", "image/png", "image/webp"] },
+        "sizeBytes": { "type": "integer" },
+        "width": { "type": "integer" },
+        "height": { "type": "integer" },
+        "uploadedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "observationId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "caption": { "type": "string", "maxLength": 500 },
+        "checksum": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["mediaId", "storagePath", "mimeType", "sizeBytes", "uploadedBy", "observationId", "checksum", "createdAt", "updatedAt"]
+    },
+    "WorkspaceState": {
+      "title": "WorkspaceState",
+      "description": "Synced workspace settings, project metadata, locations, disciplines, schedule, IR metadata, letters, and progress reports for seamless Work PC <-> Home PC synchronization.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "workspacePayload": {
+          "type": "string",
+          "maxLength": 900000
+        },
+        "version": {
+          "type": "integer"
+        },
+        "sourceDevice": {
+          "type": "string",
+          "enum": ["mobile_field", "desktop_pc", "web"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "workspacePayload", "version", "sourceDevice", "createdAt", "updatedAt"]
+    },
+    "TeamWorkspace": {
+      "title": "TeamWorkspace",
+      "description": "Shared GEM team collaboration workspace anchor protected by joinCode and subcollection RBAC members.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "joinCode": { "type": "string", "minLength": 4, "maxLength": 24 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "name", "joinCode", "createdAt", "updatedAt"]
+    },
+    "TeamMember": {
+      "title": "TeamMember",
+      "description": "Member role assignment inside a TeamWorkspace.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "role": { "type": "string", "enum": ["owner", "consultant", "site_engineer", "viewer"] },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "joinCode": { "type": "string", "maxLength": 24 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "role", "displayName", "createdAt", "updatedAt"]
+    },
+    "TeamObservation": {
+      "title": "TeamObservation",
+      "description": "Shared team observation record inside a TeamWorkspace guarded by RBAC.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "workspaceId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "serialNumber": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "disciplineId": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "subDiscipline": { "type": "string", "maxLength": 120 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "description": { "type": "string", "maxLength": 4000 },
+        "locationZone": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "pinX": { "type": "number" },
+        "pinY": { "type": "number" },
+        "status": { "type": "string", "enum": ["open", "in_progress", "verified", "reopened", "closed", "disputed", "distributed"] },
+        "priority": { "type": "string", "enum": ["critical", "high", "medium", "low"] },
+        "contractor": { "type": "string", "maxLength": 200 },
+        "assignedTo": { "type": "string", "maxLength": 160 },
+        "dueDate": { "type": "string", "maxLength": 40 },
+        "reviewStage": { "type": "string", "enum": ["open", "contractor_fixed", "consultant_verified", "closed"] },
+        "inspectorName": { "type": "string", "maxLength": 200 },
+        "closedAt": { "type": "string", "maxLength": 40 },
+        "clientOperationId": { "type": "string", "maxLength": 128 },
+        "revision": { "type": "integer" },
+        "baseRevision": { "type": "integer" },
+        "workState": { "type": "string", "enum": ["draft", "in_progress", "submitted", "published", "returned", "completed", "verified", "reopened", "disputed"] },
+        "approvalState": { "type": "string", "enum": ["not_required", "pending", "approved", "rejected"] },
+        "clientUpdatedAt": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "workspaceId", "authorUid", "serialNumber", "disciplineId", "title", "description", "locationZone", "pinX", "pinY", "status", "priority", "clientUpdatedAt", "createdAt", "updatedAt"]
+    },
+    "SharedReportSummary": {
+      "title": "SharedReportSummary",
+      "description": "Snapshot metadata for a shareable construction summary report.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "reportType": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "projectName": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "totalCount": { "type": "integer" },
+        "openCount": { "type": "integer" },
+        "closedCount": { "type": "integer" },
+        "expiresAt": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "reportType", "projectName", "totalCount", "openCount", "closedCount", "expiresAt", "createdAt"]
+    },
+    "ScheduledReportRule": {
+      "title": "ScheduledReportRule",
+      "description": "Recurring automated report delivery configuration for an engineer.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "reportType": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "frequency": { "type": "string", "enum": ["daily", "weekly", "monthly"] },
+        "recipients": { "type": "array" },
+        "enabled": { "type": "boolean" },
+        "nextRunAt": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "reportType", "frequency", "recipients", "enabled", "nextRunAt", "createdAt"]
+    },
+    "AppNotification": {
+      "title": "AppNotification",
+      "description": "In-app & push notification event for observation publish, comments, IR updates, and SLA alerts.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "titleAr": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "titleEn": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "bodyAr": { "type": "string", "maxLength": 600 },
+        "bodyEn": { "type": "string", "maxLength": 600 },
+        "category": { "type": "string", "enum": ["publish", "status_change", "comment", "sla_overdue", "ir_update", "sync", "team"] },
+        "targetId": { "type": "string", "maxLength": 120 },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "titleAr", "titleEn", "bodyAr", "bodyEn", "category", "read", "createdAt"]
+    },
+    "ProjectDocument": {
+      "title": "ProjectDocument",
+      "description": "Document Control Light entry (Shop Drawing, Submittal, Method Statement, RFI) with revision log.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "docNo": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "docType": { "type": "string", "enum": ["shop_drawing", "submittal", "method_statement", "rfi"] },
+        "disciplineId": { "type": "string", "maxLength": 64 },
+        "currentRevision": { "type": "string", "maxLength": 20 },
+        "status": { "type": "string", "enum": ["draft", "under_review", "approved", "approved_with_comments", "rejected"] },
+        "locationZone": { "type": "string", "maxLength": 200 },
+        "updatedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "ownerId", "docNo", "title", "docType", "disciplineId", "currentRevision", "status", "updatedAt"]
     }
   },
   "firestore": {
@@ -310,6 +571,42 @@
     "/users/{userId}/mediaChunks/{chunkId}": {
       "schema": { "$ref": "#/entities/CloudMediaChunk" },
       "description": "Size-bounded compressed JPEG image payloads referenced by observations and gallery photos."
+    },
+    "/users/{userId}/mediaMetadata/{mediaId}": {
+      "schema": { "$ref": "#/entities/CloudMediaMetadata" },
+      "description": "Indexed Firebase Storage photo metadata and lightweight thumbnails."
+    },
+    "/users/{userId}/workspace/{docId}": {
+      "schema": { "$ref": "#/entities/WorkspaceState" },
+      "description": "Full workspace metadata & settings snapshot for two-PC (Work <-> Home) synchronization."
+    },
+    "/users/{userId}/sharedReports/{reportId}": {
+      "schema": { "$ref": "#/entities/SharedReportSummary" },
+      "description": "Owner-scoped report snapshot metadata created via ShareReportButton."
+    },
+    "/users/{userId}/scheduledReports/{scheduleId}": {
+      "schema": { "$ref": "#/entities/ScheduledReportRule" },
+      "description": "Owner-scoped recurring report delivery rules created via ScheduleReportModal."
+    },
+    "/users/{userId}/notifications/{notifId}": {
+      "schema": { "$ref": "#/entities/AppNotification" },
+      "description": "Owner-scoped notifications feed for publish, SLA, comments, and IR alerts."
+    },
+    "/users/{userId}/documents/{docId}": {
+      "schema": { "$ref": "#/entities/ProjectDocument" },
+      "description": "Owner-scoped Document Control Light register (Shop Drawings, Submittals, Method Statements, RFIs)."
+    },
+    "/teamWorkspaces/{workspaceId}": {
+      "schema": { "$ref": "#/entities/TeamWorkspace" },
+      "description": "Shared GEM project workspace for multi-engineer team collaboration."
+    },
+    "/teamWorkspaces/{workspaceId}/members/{memberUid}": {
+      "schema": { "$ref": "#/entities/TeamMember" },
+      "description": "RBAC member subcollection inside a shared TeamWorkspace."
+    },
+    "/teamWorkspaces/{workspaceId}/observations/{obsId}": {
+      "schema": { "$ref": "#/entities/TeamObservation" },
+      "description": "Shared team observations guarded by subcollection RBAC roles."
     }
   }
 }
